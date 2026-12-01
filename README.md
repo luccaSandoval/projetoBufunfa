@@ -44,7 +44,29 @@ Veja `.env.example`. Resumo:
 
 ## Configurando o Supabase
 
-> Esta seção é completada na etapa de banco de dados (migrations, RLS e login com Google).
+1. Crie um projeto em https://supabase.com (região **South America (São Paulo)**).
+2. Em **Project Settings → API Keys**, copie a URL, a chave `anon`/`publishable` e a `service_role`/`secret`
+   para o `.env.local`.
+3. Aplique as migrations da pasta `supabase/migrations`, em ordem:
+   - **Pelo painel:** abra **SQL Editor → New query**, cole o conteúdo de cada arquivo `.sql` e clique em **Run**.
+   - **Pela CLI** (opcional): `npx supabase link --project-ref <ref>` e depois `npx supabase db push`.
+4. Em **Authentication → URL Configuration**, defina o **Site URL** (ex.: `http://localhost:3001`) e adicione
+   `http://localhost:3001/auth/callback` em **Redirect URLs**.
+
+### Modelo de dados
+
+| Tabela | Para quê |
+| --- | --- |
+| `profiles` | perfil do usuário (criado automaticamente no cadastro) |
+| `categories` | categorias com cor e ícone (as padrão são criadas no cadastro) |
+| `cards` | cartões de crédito (fechamento, vencimento, cor) |
+| `statements` | faturas: um registro por cartão + mês de referência |
+| `installment_groups` | compras parceladas (agrupa as N parcelas) |
+| `transactions` | **todos os lançamentos** (a "conta geral"): crédito, débito, Pix, dinheiro, boleto |
+| `merchant_rules` | regras que aprendem: texto original → nome amigável e categoria |
+
+Todas as tabelas têm **Row Level Security**: cada usuário só acessa os próprios dados.
+Valores são guardados em **centavos** (`bigint`).
 
 ## Estrutura de pastas
 
