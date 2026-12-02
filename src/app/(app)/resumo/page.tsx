@@ -33,12 +33,20 @@ function sourceName(key: string, cardsById: Map<string, Card>) {
 
 export default async function ResumoPage({ searchParams }: { searchParams: Promise<FilterParams> }) {
   const sp = await searchParams;
-  const month = monthInputToISO(sp.mes ?? "") ?? monthOf(todayISO());
-  const firstMonth = addMonths(month, -(HISTORY_MONTHS - 1));
+  const thisMonth = monthOf(todayISO());
+  const month = monthInputToISO(sp.mes ?? "") ?? thisMonth;
+
+  // Janela fixa do gráfico: os últimos 6 meses até o mês atual. Escolher um mês dentro dela
+  // não mexe nas colunas (só muda a verde); um mês fora dela leva a janela até ele.
+  let lastChartMonth = month > thisMonth ? month : thisMonth;
+  if (month < addMonths(lastChartMonth, -(HISTORY_MONTHS - 1))) lastChartMonth = addMonths(month, HISTORY_MONTHS - 1);
+  const firstChartMonth = addMonths(lastChartMonth, -(HISTORY_MONTHS - 1));
+  // busca também o mês anterior ao escolhido (comparação "x% a mais que…")
+  const fromMonth = [firstChartMonth, addMonths(month, -1)].sort()[0];
 
   const filteredView = hasActiveFilters(sp);
   const [history, cards, categories, flagged, unfilteredMonth] = await Promise.all([
-    getTransactions({ fromMonth: firstMonth, toMonth: month, ...toQueryFilters(sp), limit: 20000 }),
+    getTransactions({ fromMonth, toMonth: lastChartMonth, ...toQueryFilters(sp), limit: 20000 }),
     getCards({ includeArchived: true }),
     getCategories(),
     getFlaggedTransactions(),
@@ -58,7 +66,7 @@ export default async function ResumoPage({ searchParams }: { searchParams: Promi
   const cardsById = new Map(cards.map((c) => [c.id, c]));
 
   const chart = Array.from({ length: HISTORY_MONTHS }, (_, i) => {
-    const m = addMonths(firstMonth, i);
+    const m = addMonths(firstChartMonth, i);
     return {
       month: m,
       label: formatMonthShortBR(m),
@@ -119,6 +127,18 @@ export default async function ResumoPage({ searchParams }: { searchParams: Promi
       </Link>
     ) : null;
 
+  const chartSection = (
+    <section className="rounded-xl border p-4">
+      <h2 className="mb-1 text-sm font-semibold">Total nos últimos {HISTORY_MONTHS} meses</h2>
+      <p className="mb-3 text-xs text-muted-foreground">{filtered ? "Com os filtros aplicados." : "Por mês da fatura."} Clique numa coluna para ver o mês.</p>
+      <MonthlyChart data={chart} />
+      {/* O clique na coluna troca o mês do Resumo; daqui vai para os lançamentos desse mês */}
+      <Link href={buildHref("/lancamentos", spWithMonth)} className={cn(buttonVariants({ variant: "outline", size: "sm" }), "mt-3 w-full rounded-full")}>
+        <ListOrdered aria-hidden /> Ver lançamentos de {formatMonthBR(month)}
+      </Link>
+    </section>
+  );
+
   if (current.length === 0) {
     return (
       <>
@@ -140,6 +160,8 @@ export default async function ResumoPage({ searchParams }: { searchParams: Promi
             }
           />
         )}
+        {/* Mês vazio: o gráfico continua aqui para voltar a um mês com dados */}
+        {chart.some((p) => p.cents !== 0) && <div className="mt-6">{chartSection}</div>}
       </>
     );
   }
@@ -205,18 +227,7 @@ export default async function ResumoPage({ searchParams }: { searchParams: Promi
             )}
           </section>
 
-          <section className="rounded-xl border p-4">
-            <h2 className="mb-1 text-sm font-semibold">Total nos últimos {HISTORY_MONTHS} meses</h2>
-            <p className="mb-3 text-xs text-muted-foreground">{filtered ? "Com os filtros aplicados." : "Por mês da fatura."} Clique numa coluna para ver o mês.</p>
-            <MonthlyChart data={chart} />
-            {/* O clique na coluna troca o mês do Resumo; daqui vai para os lançamentos desse mês */}
-            <Link
-              href={buildHref("/lancamentos", spWithMonth)}
-              className={cn(buttonVariants({ variant: "outline", size: "sm" }), "mt-3 w-full rounded-full")}
-            >
-              <ListOrdered aria-hidden /> Ver lançamentos de {formatMonthBR(month)}
-            </Link>
-          </section>
+          {chartSection}
 
           {/* Taxas escondidas */}
           <section className={cn("rounded-xl border p-4", feesTotal > 0 && "border-amber-500/40 bg-amber-500/5")}>

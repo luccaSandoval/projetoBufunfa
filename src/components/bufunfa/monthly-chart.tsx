@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { formatBRL } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -36,10 +37,22 @@ function ChartTooltip({ active, payload }: { active?: boolean; payload?: { paylo
 export function MonthlyChart({ data }: { data: MonthlyPoint[] }) {
   const router = useRouter();
   const clickable = data.some((d) => d.href);
+  // mês clicado fica verde na hora, enquanto o Resumo carrega
+  const [picked, setPicked] = useState<string | null>(null);
+  const [loading, startLoading] = useTransition();
+  // durante a navegação vale o mês clicado; depois, o que veio do servidor
+  const active = (loading && picked) || data.find((d) => d.current)?.month;
+
+  function open(point: MonthlyPoint | undefined) {
+    if (!point?.href) return;
+    setPicked(point.month);
+    // scroll: false mantém a página onde está (sem voltar para o topo)
+    startLoading(() => router.push(point.href!, { scroll: false }));
+  }
 
   return (
     <div className="w-full">
-      <div className={cn("h-56 w-full", clickable && "[&_.recharts-wrapper]:cursor-pointer! [&_.recharts-surface]:cursor-pointer")} role="img" aria-label={`Total por mês: ${data.map((d) => `${d.label} ${formatBRL(d.cents)}`).join(", ")}`}>
+      <div aria-busy={loading || undefined} className={cn("h-56 w-full transition-opacity", loading && "opacity-70", clickable && "[&_.recharts-wrapper]:cursor-pointer! [&_.recharts-surface]:cursor-pointer")} role="img" aria-label={`Total por mês: ${data.map((d) => `${d.label} ${formatBRL(d.cents)}`).join(", ")}`}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart
           data={data}
@@ -48,8 +61,7 @@ export function MonthlyChart({ data }: { data: MonthlyPoint[] }) {
           // clique na faixa inteira da coluna (não só na barra), bom para meses com valor pequeno
           onClick={(state) => {
             const index = Number(state?.activeTooltipIndex);
-            const href = Number.isInteger(index) ? data[index]?.href : undefined;
-            if (href) router.push(href);
+            if (Number.isInteger(index)) open(data[index]);
           }}
         >
           <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="0" />
@@ -66,7 +78,7 @@ export function MonthlyChart({ data }: { data: MonthlyPoint[] }) {
           <Tooltip content={<ChartTooltip />} cursor={{ fill: "var(--muted)", opacity: 0.6 }} />
           <Bar dataKey="cents" radius={[4, 4, 0, 0]} maxBarSize={44}>
             {data.map((d) => (
-              <Cell key={d.month} fill="var(--primary)" fillOpacity={d.current ? 1 : 0.35} />
+              <Cell key={d.month} fill="var(--primary)" fillOpacity={d.month === active ? 1 : 0.35} />
             ))}
           </Bar>
         </BarChart>
@@ -79,7 +91,9 @@ export function MonthlyChart({ data }: { data: MonthlyPoint[] }) {
             {data.map((d) =>
               d.href ? (
                 <li key={d.month}>
-                  <Link href={d.href}>Ver {d.label}</Link>
+                  <Link href={d.href} scroll={false}>
+                    Ver {d.label}
+                  </Link>
                 </li>
               ) : null,
             )}
