@@ -1,5 +1,5 @@
 import { parseBRLToCents } from "@/lib/money";
-import { monthInputToISO, monthOf, todayISO } from "@/lib/dates";
+import { isISODate, monthInputToISO, monthOf, todayISO } from "@/lib/dates";
 
 /** Parâmetros de busca (na URL) usados por Lançamentos, Resumo e Faturas. */
 export type FilterParams = {
@@ -13,6 +13,9 @@ export type FilterParams = {
   situacao?: string;
   /** Ordem da lista: "recentes" (padrão), "antigos", "maior", "menor". */
   ordem?: string;
+  /** Período pela data da compra ("YYYY-MM-DD"), só em Lançamentos. */
+  de?: string;
+  ate?: string;
 };
 
 export const SORT_OPTIONS = [
@@ -49,6 +52,25 @@ export function monthFromParams(sp: FilterParams): string | undefined {
   return monthInputToISO(sp.mes ?? "") ?? monthOf(todayISO());
 }
 
+/** Lançamentos: sem "mes" na URL mostra todos os meses (o mês é um filtro como os outros). */
+export function optionalMonthFromParams(sp: FilterParams): string | undefined {
+  return monthInputToISO(sp.mes ?? "") ?? undefined;
+}
+
+/** Período "de"/"ate" da URL (datas inválidas são ignoradas). */
+export function dateRangeFromParams(sp: FilterParams): { fromDate?: string; toDate?: string } {
+  return {
+    fromDate: sp.de && isISODate(sp.de) ? sp.de : undefined,
+    toDate: sp.ate && isISODate(sp.ate) ? sp.ate : undefined,
+  };
+}
+
+/** Ordenação em dois botões: Data (recentes ⇄ antigos) e Valor (maior ⇄ menor). */
+export const SORT_TOGGLES = [
+  { key: "data", label: "Data", first: "recentes", second: "antigos" },
+  { key: "valor", label: "Valor", first: "maior", second: "menor" },
+] as const;
+
 /** Filtros da URL no formato da consulta de lançamentos. */
 export function toQueryFilters(sp: FilterParams) {
   return {
@@ -74,5 +96,7 @@ function pick(sp: FilterParams): FilterParams {
   const out: FilterParams = {};
   for (const k of FILTER_KEYS) if (sp[k]) out[k] = sp[k];
   if (sp.ordem) out.ordem = sp.ordem;
+  if (sp.de) out.de = sp.de;
+  if (sp.ate) out.ate = sp.ate;
   return out;
 }

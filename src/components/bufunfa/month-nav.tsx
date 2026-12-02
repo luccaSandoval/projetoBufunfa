@@ -8,12 +8,10 @@ type Props = {
   month?: string;
   /** Gera o link para um mês ("YYYY-MM"), "todos" ou undefined (mês atual). */
   hrefFor: (mes: string | undefined) => string;
-  /** Mostra o atalho "ver todos os meses". */
-  allowAll?: boolean;
   subtitle?: React.ReactNode;
 };
 
-export function MonthNav({ month, hrefFor, allowAll, subtitle }: Props) {
+export function MonthNav({ month, hrefFor, subtitle }: Props) {
   return (
     <div className="mb-4 flex items-center justify-between gap-2 rounded-xl border p-1.5">
       {month ? (
@@ -24,11 +22,6 @@ export function MonthNav({ month, hrefFor, allowAll, subtitle }: Props) {
           <div className="text-center">
             <p className="text-sm font-semibold first-letter:uppercase">{formatMonthBR(month)}</p>
             {subtitle}
-            {allowAll && (
-              <Link href={hrefFor("todos")} className="block text-xs text-muted-foreground hover:underline">
-                ver todos os meses
-              </Link>
-            )}
           </div>
           <Link href={hrefFor(addMonths(month, 1).slice(0, 7))} className={buttonVariants({ variant: "ghost", size: "icon" })} aria-label="Próximo mês">
             <ChevronRight aria-hidden />

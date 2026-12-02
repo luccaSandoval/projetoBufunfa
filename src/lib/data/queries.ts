@@ -45,6 +45,9 @@ export type TransactionFilters = {
   /** Intervalo de meses (inclusive), para séries históricas. */
   fromMonth?: string;
   toMonth?: string;
+  /** Período pela data da compra ("YYYY-MM-DD", inclusive). */
+  fromDate?: string;
+  toDate?: string;
   /** "card:<id>" ou um método de pagamento. */
   source?: string;
   categoryId?: string;
@@ -75,6 +78,8 @@ export async function getTransactions(filters: TransactionFilters): Promise<Tran
     if (filters.month) query = query.eq("reference_month", filters.month);
     if (filters.fromMonth) query = query.gte("reference_month", filters.fromMonth);
     if (filters.toMonth) query = query.lte("reference_month", filters.toMonth);
+    if (filters.fromDate) query = query.gte("purchase_date", filters.fromDate);
+    if (filters.toDate) query = query.lte("purchase_date", filters.toDate);
     if (filters.source?.startsWith("card:")) query = query.eq("card_id", filters.source.slice(5));
     else if (filters.source) query = query.eq("payment_method", filters.source as PaymentMethod);
     if (filters.categoryId === "none") query = query.is("category_id", null);

@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowDownUp, Copy, ListOrdered, Plus, SearchX } from "lucide-react";
+import { ArrowDown, ArrowDownUp, ArrowUp, Copy, ListOrdered, Plus, SearchX } from "lucide-react";
 import { PageHeader } from "@/components/bufunfa/page-header";
 import { EmptyState } from "@/components/bufunfa/empty-state";
 import { FormAlert } from "@/components/bufunfa/form-alert";
-import { MonthNav } from "@/components/bufunfa/month-nav";
 import { TransactionFilters } from "@/components/bufunfa/transaction-filters";
 import { TotalsRow, TransactionList, sumTransactions } from "@/components/bufunfa/transaction-list";
 import { buttonVariants } from "@/components/ui/button";
@@ -12,9 +11,11 @@ import { getCards, getCategories, getTransactions } from "@/lib/data/queries";
 import { findDuplicates } from "@/lib/duplicates";
 import {
   SORT_OPTIONS,
+  SORT_TOGGLES,
   buildHref,
+  dateRangeFromParams,
   hasActiveFilters,
-  monthFromParams,
+  optionalMonthFromParams,
   sortFromParams,
   sortTransactions,
   toQueryFilters,
@@ -28,10 +29,12 @@ type SearchParams = FilterParams & { salvo?: string; excluido?: string; importad
 
 export default async function LancamentosPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await searchParams;
-  const month = monthFromParams(sp);
+  // A página é a lista geral: sem mês escolhido nos filtros, mostra todos
+  const month = optionalMonthFromParams(sp);
+  const range = dateRangeFromParams(sp);
 
   const [fetched, cards, categories] = await Promise.all([
-    getTransactions({ month, ...toQueryFilters(sp) }),
+    getTransactions({ month, ...range, ...toQueryFilters(sp) }),
     getCards({ includeArchived: true }),
     getCategories(),
   ]);
@@ -42,7 +45,7 @@ export default async function LancamentosPage({ searchParams }: { searchParams: 
   const order = sortFromParams(sp);
   const transactions = sortTransactions(onlyDuplicates ? duplicates : fetched, order);
 
-  const hasFilters = hasActiveFilters(sp);
+  const hasFilters = hasActiveFilters(sp) || Boolean(month || range.fromDate || range.toDate);
   const totals = sumTransactions(transactions);
 
   const newButton = (
@@ -97,8 +100,7 @@ export default async function LancamentosPage({ searchParams }: { searchParams: 
         </div>
       )}
 
-      <MonthNav month={month} allowAll hrefFor={(mes) => buildHref("/lancamentos", sp, { mes })} />
-      <TransactionFilters action="/lancamentos" sp={sp} cards={cards} categories={categories} allowDuplicates />
+      <TransactionFilters action="/lancamentos" sp={sp} cards={cards} categories={categories} dateFilter allowDuplicates />
       <TotalsRow {...totals} />
 
       {transactions.length > 1 && (
@@ -106,19 +108,28 @@ export default async function LancamentosPage({ searchParams }: { searchParams: 
           <span className="mr-1 inline-flex items-center gap-1 text-xs text-muted-foreground">
             <ArrowDownUp className="size-3.5" aria-hidden /> Ordenar:
           </span>
-          {SORT_OPTIONS.map((o) => (
-            <Link
-              key={o.value}
-              href={buildHref("/lancamentos", sp, { ordem: o.value === "recentes" ? undefined : o.value })}
-              aria-current={order === o.value ? "true" : undefined}
-              className={cn(
-                "rounded-full border px-3 py-1 text-xs font-medium transition-colors hover:bg-muted",
-                order === o.value && "border-primary/50 bg-primary/10 text-primary hover:bg-primary/15",
-              )}
-            >
-              {o.label}
-            </Link>
-          ))}
+          {/* Cada botão tem duas ordens: clicar de novo no ativo inverte */}
+          {SORT_TOGGLES.map((t) => {
+            const active = order === t.first || order === t.second;
+            const next = active && order === t.first ? t.second : t.first;
+            const label = SORT_OPTIONS.find((o) => o.value === order)?.label;
+            const Arrow = order === "recentes" || order === "maior" ? ArrowDown : ArrowUp;
+            return (
+              <Link
+                key={t.key}
+                href={buildHref("/lancamentos", sp, { ordem: next === "recentes" ? undefined : next })}
+                aria-current={active ? "true" : undefined}
+                title={active ? `Clique para ${SORT_OPTIONS.find((o) => o.value === next)?.label.toLowerCase()}` : undefined}
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium transition-colors hover:bg-muted",
+                  active && "border-primary/50 bg-primary/10 text-primary hover:bg-primary/15",
+                )}
+              >
+                {active ? label : t.label}
+                {active && <Arrow className="size-3.5" aria-hidden />}
+              </Link>
+            );
+          })}
         </nav>
       )}
 
@@ -128,7 +139,7 @@ export default async function LancamentosPage({ searchParams }: { searchParams: 
         ) : (
           <EmptyState
             icon={ListOrdered}
-            title="Nenhum lançamento neste mês"
+            title="Nenhum lançamento ainda"
             description="Sua bufunfa está quietinha por aqui. Lance um gasto à vista ou parcelado."
             action={newButton}
           />

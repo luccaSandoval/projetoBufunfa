@@ -92,8 +92,8 @@ export default async function ResumoPage({ searchParams }: { searchParams: Promi
       title="Sua bufunfa foi pra onde?"
       description="O raio-x do mês: tudo o que caiu nas faturas e nos outros pagamentos."
       actions={
-        // leva o mês e os filtros atuais para a lista completa
-        <Link href={buildHref("/lancamentos", spWithMonth)} className={cn(buttonVariants({ variant: "outline" }), "rounded-full px-3")}>
+        // lista geral, com os filtros atuais (sem prender no mês)
+        <Link href={buildHref("/lancamentos", sp, { mes: undefined })} className={cn(buttonVariants({ variant: "outline" }), "rounded-full px-3")}>
           <ListOrdered aria-hidden /> Ver todos os lançamentos
         </Link>
       }
@@ -104,7 +104,7 @@ export default async function ResumoPage({ searchParams }: { searchParams: Promi
   const flaggedAlert =
     flagged.length > 0 ? (
       <Link
-        href={buildHref("/lancamentos", { mes: "todos" }, { situacao: notRecognized ? "verificar" : "contestado" })}
+        href={buildHref("/lancamentos", {}, { situacao: notRecognized ? "verificar" : "contestado" })}
         className="mb-4 flex items-center gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm transition-colors hover:bg-amber-500/15"
       >
         <ShieldAlert className="size-5 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden />
