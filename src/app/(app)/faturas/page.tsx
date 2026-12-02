@@ -64,8 +64,8 @@ export default async function FaturasPage() {
 
           return (
             <section key={card.id}>
-              <div className="mb-2 flex items-center gap-2">
-                <span className="size-3 rounded-full" style={{ backgroundColor: card.color }} aria-hidden />
+              <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <span className="size-3 shrink-0 rounded-full" style={{ backgroundColor: card.color }} aria-hidden />
                 <h2 className="text-base font-semibold">{card.name}</h2>
                 <span className="text-xs text-muted-foreground">
                   fecha dia {card.closing_day} · vence dia {card.due_day}

@@ -127,4 +127,16 @@
   html {
     @apply font-sans;
   }
+  /*
+   * Itens de grid podem encolher: sem isso, um texto com "…" (truncate) estica a coluna até o
+   * tamanho do texto inteiro e a página fica mais larga que a tela do celular.
+   */
+  :where(.grid) > * {
+    min-width: 0;
+  }
+  /* Rede de segurança: nada deixa a página mais larga que a tela (no iPhone isso vira "zoom out"). */
+  html,
+  body {
+    overflow-x: clip;
+  }
 }

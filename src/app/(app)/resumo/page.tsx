@@ -244,7 +244,7 @@ export default async function ResumoPage({ searchParams }: { searchParams: Promi
                   {fees.map((t) => (
                     <li key={t.id}>
                       <Link href={`/lancamentos/${t.id}`} className="flex justify-between gap-2 py-1.5 hover:underline">
-                        <span className="truncate">{transactionTitle(t)}</span>
+                        <span className="min-w-0 truncate">{transactionTitle(t)}</span>
                         <span className="shrink-0 tabular-nums">{formatBRL(t.amount_cents)}</span>
                       </Link>
                     </li>
@@ -269,13 +269,13 @@ export default async function ResumoPage({ searchParams }: { searchParams: Promi
                   href={key.startsWith("card:") ? `/faturas/${key.slice(5)}?mes=${month.slice(0, 7)}` : buildHref("/lancamentos", spWithMonth, { origem: key })}
                   className="flex items-center justify-between gap-2 py-2 hover:underline"
                 >
-                  <span className="inline-flex items-center gap-2">
+                  <span className="inline-flex min-w-0 items-center gap-2">
                     {key.startsWith("card:") && (
-                      <span className="size-2.5 rounded-full" style={{ backgroundColor: cardsById.get(key.slice(5))?.color }} aria-hidden />
+                      <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: cardsById.get(key.slice(5))?.color }} aria-hidden />
                     )}
-                    {sourceName(key, cardsById)}
+                    <span className="truncate">{sourceName(key, cardsById)}</span>
                   </span>
-                  <span className="font-semibold tabular-nums">{formatBRL(cents)}</span>
+                  <span className="shrink-0 font-semibold tabular-nums">{formatBRL(cents)}</span>
                 </Link>
               </li>
             ))}
