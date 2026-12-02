@@ -36,8 +36,17 @@ export function TransactionForm({ cards, categories, transaction: tx }: Props) {
   const isGroupItem = Boolean(tx?.installment_group_id);
   const boundAction = tx ? updateTransaction.bind(null, tx.id) : createTransaction;
   const [state, action, pending] = useActionState<ActionState, FormData>(boundAction, undefined);
-  const fe = state?.fieldErrors;
   const v = state?.values;
+  // Campos mexidos depois do último envio: o erro antigo some assim que a pessoa corrige
+  const [edited, setEdited] = useState<ReadonlySet<string>>(() => new Set());
+  const fe = useMemo(() => {
+    const all = state?.fieldErrors;
+    if (!all) return undefined;
+    return Object.fromEntries(Object.entries(all).filter(([k]) => !edited.has(k === "amount_cents" ? "amount" : k)));
+  }, [state, edited]);
+  const markEdited = (name: string) => {
+    if (name && !edited.has(name)) setEdited((prev) => new Set(prev).add(name));
+  };
 
   const [isRefund, setIsRefund] = useState(tx?.is_refund ?? false);
   const [amountText, setAmountText] = useState(tx ? centsToInput(tx.amount_cents) : "");
@@ -80,8 +89,10 @@ export function TransactionForm({ cards, categories, transaction: tx }: Props) {
         e.preventDefault();
         const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLElement | null;
         const formData = new FormData(e.currentTarget, submitter);
+        setEdited(new Set());
         startTransition(() => action(formData));
       }}
+      onInput={(e) => markEdited((e.target as HTMLInputElement).name)}
       className="grid max-w-xl gap-5"
       noValidate
     >
@@ -196,7 +207,10 @@ export function TransactionForm({ cards, categories, transaction: tx }: Props) {
           name="payment_method"
           label="Forma de pagamento"
           value={method}
-          onValueChange={(next) => setMethod(next as PaymentMethod)}
+          onValueChange={(next) => {
+            setMethod(next as PaymentMethod);
+            markEdited("payment_method");
+          }}
           errors={fe?.payment_method}
           disabled={lockPerInstallmentFields}
           options={PAYMENT_METHODS.map((p) => ({ value: p.value, label: p.label, icon: p.icon }))}
@@ -206,7 +220,10 @@ export function TransactionForm({ cards, categories, transaction: tx }: Props) {
             name="card_id"
             label="Cartão"
             value={cardId}
-            onValueChange={setCardId}
+            onValueChange={(next) => {
+              setCardId(next);
+              markEdited("card_id");
+            }}
             errors={fe?.card_id}
             disabled={lockPerInstallmentFields}
             options={cards.map((c) => ({ value: c.id, label: c.last4 ? `${c.name} •${c.last4}` : c.name, color: c.color, categoryIcon: "credit-card" }))}

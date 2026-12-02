@@ -4,7 +4,7 @@ import { getSupabasePublicEnv } from "./env";
 
 /** Rotas que exigem login. */
 const PROTECTED_PREFIXES = ["/resumo", "/lancamentos", "/faturas", "/importar", "/cartoes", "/categorias"];
-/** Rotas só para quem NÃO está logado. */
+/** Rotas só para quem NÃO está logado (a página inicial leva quem já entrou direto para o app). */
 const GUEST_ONLY = ["/login", "/cadastro"];
 
 function matches(pathname: string, prefixes: string[]) {
@@ -45,7 +45,7 @@ export async function updateSession(request: NextRequest) {
     return redirectWithCookies(loginUrl, response);
   }
 
-  if (isLoggedIn && matches(pathname, GUEST_ONLY)) {
+  if (isLoggedIn && (pathname === "/" || matches(pathname, GUEST_ONLY))) {
     const appUrl = request.nextUrl.clone();
     appUrl.pathname = "/resumo";
     appUrl.search = "";

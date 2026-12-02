@@ -4,7 +4,7 @@ import { Logo, LogoFull } from "@/components/bufunfa/logo";
 import { buttonVariants } from "@/components/ui/button";
 
 const FEATURES = [
-  { icon: FileUp, title: "Sobe a fatura", text: "PDF (até com senha), CSV ou OFX." },
+  { icon: FileUp, title: "Sobe a fatura e o extrato", text: "Fatura do cartão ou extrato da conta, em PDF (até com senha), CSV ou OFX." },
   { icon: Sparkles, title: "Aprende com você", text: "Renomeou ou recategorizou? Na próxima já vem certo." },
   { icon: ChartPie, title: "Mostra pra onde foi", text: "Gastos por categoria e as taxas escondidas." },
   { icon: ShieldCheck, title: "Seus dados são seus", text: "O PDF não fica guardado. Só os itens." },
@@ -26,7 +26,7 @@ export default function Home() {
           Bufunfa <span className="text-primary">sob controle</span>
         </h1>
         <p className="mt-4 max-w-md text-muted-foreground">
-          Suba a fatura do cartão e descubra, sem planilha e sem drama, pra onde foi seu dinheiro.
+          Suba a fatura do cartão ou o extrato da conta e descubra, sem planilha e sem drama, pra onde foi seu dinheiro.
         </p>
         <Link href="/cadastro" className={buttonVariants({ size: "lg", className: "mt-8 px-5" })}>
           Começar agora
