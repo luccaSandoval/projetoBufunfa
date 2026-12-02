@@ -90,3 +90,13 @@ export function formatMonthShortBR(monthISO: string): string {
   const { y, m } = parts(monthISO);
   return `${MONTHS[m - 1].slice(0, 3)}/${String(y).slice(2)}`;
 }
+
+/** Datas de fechamento e vencimento da fatura de um mês de referência ("YYYY-MM-01"). */
+export function statementDates(monthISO: string, closingDay: number, dueDay: number): { closing: string; due: string } {
+  const { y, m } = parts(monthISO);
+  const due = `${y}-${pad(m)}-${pad(Math.min(dueDay, daysInMonth(y, m)))}`;
+  const closingMonth = dueDay > closingDay ? monthISO : addMonths(monthISO, -1);
+  const c = parts(closingMonth);
+  const closing = `${c.y}-${pad(c.m)}-${pad(Math.min(closingDay, daysInMonth(c.y, c.m)))}`;
+  return { closing, due };
+}

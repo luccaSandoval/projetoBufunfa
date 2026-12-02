@@ -1,0 +1,77 @@
+import Link from "next/link";
+import { Search } from "lucide-react";
+import { NativeSelect } from "@/components/bufunfa/native-select";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { PAYMENT_METHODS } from "@/lib/payment-methods";
+import { buildHref, hasActiveFilters, type FilterParams } from "@/lib/filters";
+import type { Card, Category } from "@/lib/types";
+
+type Props = {
+  /** Página que recebe o formulário (GET), ex.: "/resumo". */
+  action: string;
+  sp: FilterParams;
+  cards: Card[];
+  categories: Category[];
+  /** Esconde o filtro de cartão/forma (ex.: na tela de uma fatura). */
+  hideSource?: boolean;
+};
+
+/**
+ * Busca por nome, faixa de valor, categoria e cartão/forma de pagamento.
+ * Formulário GET: os filtros ficam na URL e funcionam sem JavaScript.
+ */
+export function TransactionFilters({ action, sp, cards, categories, hideSource }: Props) {
+  const active = hasActiveFilters(sp);
+  return (
+    <form action={action} className="mb-4 grid gap-2 rounded-xl border p-3 sm:grid-cols-2 lg:grid-cols-6">
+      {sp.mes && <input type="hidden" name="mes" value={sp.mes} />}
+      <div className="relative sm:col-span-2 lg:col-span-2">
+        <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+        <Input name="q" placeholder="Buscar pelo nome ou nota" defaultValue={sp.q} className="h-10 pl-8" aria-label="Buscar pelo nome" />
+      </div>
+      <NativeSelect name="categoria" defaultValue={sp.categoria ?? ""} aria-label="Categoria">
+        <option value="">Todas as categorias</option>
+        <option value="none">Sem categoria</option>
+        {categories.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.name}
+          </option>
+        ))}
+      </NativeSelect>
+      {!hideSource && (
+        <NativeSelect name="origem" defaultValue={sp.origem ?? ""} aria-label="Cartão ou forma de pagamento">
+          <option value="">Todos os cartões e formas</option>
+          <optgroup label="Cartões">
+            {cards.map((c) => (
+              <option key={c.id} value={`card:${c.id}`}>
+                {c.name}
+              </option>
+            ))}
+          </optgroup>
+          <optgroup label="Formas de pagamento">
+            {PAYMENT_METHODS.map((p) => (
+              <option key={p.value} value={p.value}>
+                {p.label}
+              </option>
+            ))}
+          </optgroup>
+        </NativeSelect>
+      )}
+      <div className="grid grid-cols-2 gap-2 sm:col-span-2 lg:col-span-1">
+        <Input name="min" inputMode="decimal" placeholder="R$ mín." defaultValue={sp.min} className="h-10" aria-label="Valor mínimo" />
+        <Input name="max" inputMode="decimal" placeholder="R$ máx." defaultValue={sp.max} className="h-10" aria-label="Valor máximo" />
+      </div>
+      <div className="flex gap-2 sm:col-span-2 lg:col-span-1">
+        <Button type="submit" className="h-10 flex-1">
+          Filtrar
+        </Button>
+        {active && (
+          <Link href={buildHref(action, { mes: sp.mes })} className={buttonVariants({ variant: "ghost", className: "h-10" })}>
+            Limpar
+          </Link>
+        )}
+      </div>
+    </form>
+  );
+}

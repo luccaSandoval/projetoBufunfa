@@ -84,6 +84,18 @@ O deploy é automático a cada `git push` na branch `main`.
 
 Mudou uma variável de ambiente? Faça um **Redeploy** em *Deployments* para ela valer.
 
+## Telas
+
+- **Resumo**: total do mês e comparação com o mês anterior, gastos por categoria, total dos
+  últimos 6 meses (Recharts), taxas escondidas (IOF, anuidade, juros), totais por cartão/forma
+  e maiores gastos.
+- **Lançamentos**: a conta geral, com todos os gastos de qualquer cartão ou forma de pagamento.
+- **Faturas**: cada cartão mês a mês (aberta, futuras e anteriores), com datas de fechamento e
+  vencimento, conferência com o total informado na fatura importada e detalhe por categoria.
+
+As três usam o mesmo mês de referência (o mês da fatura, no crédito) e os mesmos filtros,
+guardados na URL: busca por nome/nota, categoria, cartão ou forma de pagamento e faixa de valor.
+
 ## Importação de faturas
 
 Tudo roda no navegador; o arquivo nunca é enviado ao servidor.

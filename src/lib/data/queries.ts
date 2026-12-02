@@ -42,38 +42,55 @@ export async function getTransaction(id: string): Promise<Transaction | null> {
 export type TransactionFilters = {
   /** Mês de referência "YYYY-MM-01"; vazio = todos. */
   month?: string;
+  /** Intervalo de meses (inclusive), para séries históricas. */
+  fromMonth?: string;
+  toMonth?: string;
   /** "card:<id>" ou um método de pagamento. */
   source?: string;
   categoryId?: string;
   q?: string;
   minCents?: number;
   maxCents?: number;
+  limit?: number;
 };
+
+/** O Supabase devolve no máximo 1000 linhas por pedido; buscamos em páginas. */
+const PAGE = 1000;
 
 export async function getTransactions(filters: TransactionFilters): Promise<Transaction[]> {
   const supabase = await createClient();
-  let query = supabase
-    .from("transactions")
-    .select("*")
-    .order("purchase_date", { ascending: false })
-    .order("created_at", { ascending: false })
-    .limit(1000);
+  const max = filters.limit ?? 5000;
+  const rows: Transaction[] = [];
 
-  if (filters.month) query = query.eq("reference_month", filters.month);
-  if (filters.source?.startsWith("card:")) query = query.eq("card_id", filters.source.slice(5));
-  else if (filters.source) query = query.eq("payment_method", filters.source as PaymentMethod);
-  if (filters.categoryId === "none") query = query.is("category_id", null);
-  else if (filters.categoryId) query = query.eq("category_id", filters.categoryId);
-  if (filters.minCents != null) query = query.gte("amount_cents", filters.minCents);
-  if (filters.maxCents != null) query = query.lte("amount_cents", filters.maxCents);
-  if (filters.q) {
-    const term = filters.q.replace(/[%,()]/g, " ").trim();
-    if (term) query = query.or(`description_original.ilike.%${term}%,display_name.ilike.%${term}%,notes.ilike.%${term}%`);
+  for (let from = 0; from < max; from += PAGE) {
+    let query = supabase
+      .from("transactions")
+      .select("*")
+      .order("purchase_date", { ascending: false })
+      .order("created_at", { ascending: false })
+      .order("id")
+      .range(from, Math.min(from + PAGE, max) - 1);
+
+    if (filters.month) query = query.eq("reference_month", filters.month);
+    if (filters.fromMonth) query = query.gte("reference_month", filters.fromMonth);
+    if (filters.toMonth) query = query.lte("reference_month", filters.toMonth);
+    if (filters.source?.startsWith("card:")) query = query.eq("card_id", filters.source.slice(5));
+    else if (filters.source) query = query.eq("payment_method", filters.source as PaymentMethod);
+    if (filters.categoryId === "none") query = query.is("category_id", null);
+    else if (filters.categoryId) query = query.eq("category_id", filters.categoryId);
+    if (filters.minCents != null) query = query.gte("amount_cents", filters.minCents);
+    if (filters.maxCents != null) query = query.lte("amount_cents", filters.maxCents);
+    if (filters.q) {
+      const term = filters.q.replace(/[%,()]/g, " ").trim();
+      if (term) query = query.or(`description_original.ilike.%${term}%,display_name.ilike.%${term}%,notes.ilike.%${term}%`);
+    }
+
+    const { data, error } = await query;
+    if (error) throw error;
+    rows.push(...(data as Transaction[]));
+    if (data.length < PAGE) break;
   }
-
-  const { data, error } = await query;
-  if (error) throw error;
-  return data as Transaction[];
+  return rows;
 }
 
 /** Meses de referência que têm lançamentos (para o seletor de mês). */
@@ -97,4 +114,51 @@ export async function getMerchantRules(): Promise<MerchantRule[]> {
     .order("pattern");
   if (error) throw error;
   return data as MerchantRule[];
+}
+
+export type Statement = {
+  id: string;
+  card_id: string;
+  reference_month: string;
+  total_cents: number | null;
+  source: "pdf" | "csv" | "ofx" | "manual";
+  imported_at: string | null;
+};
+
+export async function getStatements(cardId?: string): Promise<Statement[]> {
+  const supabase = await createClient();
+  let query = supabase
+    .from("statements")
+    .select("id, card_id, reference_month, total_cents, source, imported_at")
+    .order("reference_month", { ascending: false });
+  if (cardId) query = query.eq("card_id", cardId);
+  const { data, error } = await query;
+  if (error) throw error;
+  return data as Statement[];
+}
+
+/** Totais de cada fatura (cartão + mês), calculados a partir dos lançamentos. */
+export async function getStatementTotals(): Promise<{ card_id: string; reference_month: string; net_cents: number; count: number }[]> {
+  const supabase = await createClient();
+  const data: { card_id: string; reference_month: string; amount_cents: number; is_refund: boolean }[] = [];
+  for (let from = 0; from < 50_000; from += PAGE) {
+    const { data: page, error } = await supabase
+      .from("transactions")
+      .select("card_id, reference_month, amount_cents, is_refund")
+      .eq("payment_method", "credito")
+      .order("id")
+      .range(from, from + PAGE - 1);
+    if (error) throw error;
+    data.push(...page);
+    if (page.length < PAGE) break;
+  }
+  const map = new Map<string, { card_id: string; reference_month: string; net_cents: number; count: number }>();
+  for (const t of data) {
+    const key = `${t.card_id}|${t.reference_month}`;
+    const row = map.get(key) ?? { card_id: t.card_id, reference_month: t.reference_month, net_cents: 0, count: 0 };
+    row.net_cents += t.is_refund ? -t.amount_cents : t.amount_cents;
+    row.count++;
+    map.set(key, row);
+  }
+  return [...map.values()];
 }
