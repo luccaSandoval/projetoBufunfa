@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BadgePercent, FileUp, Gauge, PartyPopper, PiggyBank, SearchX, ShieldAlert, TrendingDown, TrendingUp } from "lucide-react";
+import { BadgePercent, FileUp, Gauge, ListOrdered, PartyPopper, PiggyBank, SearchX, ShieldAlert, TrendingDown, TrendingUp } from "lucide-react";
 import { PageHeader } from "@/components/bufunfa/page-header";
 import { EmptyState } from "@/components/bufunfa/empty-state";
 import { MonthNav } from "@/components/bufunfa/month-nav";
@@ -72,7 +72,18 @@ export default async function ResumoPage({ searchParams }: { searchParams: Promi
   const biggest = current.filter((t) => !t.is_refund).sort((a, b) => b.amount_cents - a.amount_cents).slice(0, 5);
   const delta = prevNet > 0 ? ((totals.net - prevNet) / prevNet) * 100 : null;
 
-  const header = <PageHeader title="Sua bufunfa foi pra onde?" description="O raio-x do mês: tudo o que caiu nas faturas e nos outros pagamentos." />;
+  const header = (
+    <PageHeader
+      title="Sua bufunfa foi pra onde?"
+      description="O raio-x do mês: tudo o que caiu nas faturas e nos outros pagamentos."
+      actions={
+        // leva o mês e os filtros atuais para a lista completa
+        <Link href={buildHref("/lancamentos", spWithMonth)} className={cn(buttonVariants({ variant: "outline" }), "rounded-full px-3")}>
+          <ListOrdered aria-hidden /> Ver todos os lançamentos
+        </Link>
+      }
+    />
+  );
   const nav = <MonthNav month={month} hrefFor={(mes) => buildHref("/resumo", sp, { mes: mes === "todos" ? undefined : mes })} />;
   const filters = <TransactionFilters action="/resumo" sp={spWithMonth} cards={cards} categories={categories} />;
   const flaggedAlert =
