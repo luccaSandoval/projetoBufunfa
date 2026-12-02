@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { loginSchema, signupSchema, type AuthFormState } from "./schemas";
@@ -17,6 +18,19 @@ function translateAuthError(message: string): string {
   if (m.includes("rate limit") || m.includes("too many"))
     return "Muitas tentativas seguidas. Espere um pouquinho e tente de novo.";
   return "Não deu certo agora. Tente novamente em instantes.";
+}
+
+/**
+ * URL pública do app: usa a origem da própria requisição (funciona em localhost,
+ * previews e produção) e cai para NEXT_PUBLIC_SITE_URL só se ela faltar.
+ */
+async function getSiteUrl(): Promise<string> {
+  const h = await headers();
+  const origin = h.get("origin");
+  if (origin) return origin;
+  const host = h.get("x-forwarded-host") ?? h.get("host");
+  if (host) return `${h.get("x-forwarded-proto") ?? "https"}://${host}`;
+  return process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 }
 
 /** Só aceita caminhos internos (evita redirecionamento para outro site). */
@@ -50,7 +64,7 @@ export async function signup(_prev: AuthFormState, formData: FormData): Promise<
   const parsed = signupSchema.safeParse(raw);
   if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors, values };
 
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  const siteUrl = await getSiteUrl();
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({
     email: parsed.data.email,
