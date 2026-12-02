@@ -239,6 +239,33 @@ create policy "merchant_rules: dono" on public.merchant_rules
   with check (user_id = (select auth.uid()));
 
 -- ---------------------------------------------------------------------
+-- Permissões da Data API (explícitas; não dependem da opção
+-- "Grant API access to new tables automatically" do painel).
+-- Usuários anônimos não acessam nada; o RLS restringe cada linha ao dono.
+-- ---------------------------------------------------------------------
+grant usage on schema public to authenticated, service_role;
+
+grant select, insert, update, delete on
+  public.profiles,
+  public.categories,
+  public.cards,
+  public.statements,
+  public.installment_groups,
+  public.transactions,
+  public.merchant_rules
+to authenticated;
+
+grant all on
+  public.profiles,
+  public.categories,
+  public.cards,
+  public.statements,
+  public.installment_groups,
+  public.transactions,
+  public.merchant_rules
+to service_role;
+
+-- ---------------------------------------------------------------------
 -- Novo usuário: cria o perfil e as categorias padrão
 -- ---------------------------------------------------------------------
 create or replace function public.handle_new_user()
