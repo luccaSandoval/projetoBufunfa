@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ChartPie, FileUp, ShieldCheck, Sparkles } from "lucide-react";
-import { Logo } from "@/components/bufunfa/logo";
+import { Logo, LogoFull } from "@/components/bufunfa/logo";
 import { buttonVariants } from "@/components/ui/button";
 
 const FEATURES = [
@@ -20,7 +20,8 @@ export default function Home() {
         </Link>
       </header>
 
-      <section className="flex flex-1 flex-col items-center justify-center py-16 text-center">
+      <section className="flex flex-1 flex-col items-center justify-center py-12 text-center">
+        <LogoFull size={200} className="mb-6" />
         <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">
           Bufunfa <span className="text-primary">sob controle</span>
         </h1>
