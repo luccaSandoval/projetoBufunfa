@@ -1,6 +1,9 @@
+"use client";
+
 import Link from "next/link";
-import { Search } from "lucide-react";
-import { NativeSelect } from "@/components/bufunfa/native-select";
+import { CircleDot, Copy, Layers, Search, ShieldAlert, ShieldQuestion, Tag } from "lucide-react";
+import { categoryOptions } from "@/components/bufunfa/category-picker";
+import { Picker } from "@/components/bufunfa/picker";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PAYMENT_METHODS } from "@/lib/payment-methods";
@@ -33,40 +36,41 @@ export function TransactionFilters({ action, sp, cards, categories, hideSource, 
         <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
         <Input name="q" placeholder="Buscar pelo nome ou nota" defaultValue={sp.q} className="h-10 pl-8" aria-label="Buscar pelo nome" />
       </div>
-      <NativeSelect name="categoria" defaultValue={sp.categoria ?? ""} aria-label="Categoria">
-        <option value="">Todas as categorias</option>
-        <option value="none">Sem categoria</option>
-        {categories.map((c) => (
-          <option key={c.id} value={c.id}>
-            {c.name}
-          </option>
-        ))}
-      </NativeSelect>
+      {/* Filtros não criam categoria: só escolhem */}
+      <Picker
+        name="categoria"
+        defaultValue={sp.categoria ?? ""}
+        aria-label="Categoria"
+        searchable
+        options={[
+          { value: "", label: "Todas as categorias", icon: Layers, muted: true },
+          { value: "none", label: "Sem categoria", icon: Tag },
+          ...categoryOptions(categories, null),
+        ]}
+      />
       {!hideSource && (
-        <NativeSelect name="origem" defaultValue={sp.origem ?? ""} aria-label="Cartão ou forma de pagamento">
-          <option value="">Todos os cartões e formas</option>
-          <optgroup label="Cartões">
-            {cards.map((c) => (
-              <option key={c.id} value={`card:${c.id}`}>
-                {c.name}
-              </option>
-            ))}
-          </optgroup>
-          <optgroup label="Formas de pagamento">
-            {PAYMENT_METHODS.map((p) => (
-              <option key={p.value} value={p.value}>
-                {p.label}
-              </option>
-            ))}
-          </optgroup>
-        </NativeSelect>
+        <Picker
+          name="origem"
+          defaultValue={sp.origem ?? ""}
+          aria-label="Cartão ou forma de pagamento"
+          options={[
+            { value: "", label: "Todos os cartões e formas", icon: Layers, muted: true },
+            ...cards.map((c) => ({ value: `card:${c.id}`, label: c.name, color: c.color, categoryIcon: "credit-card", group: "Cartões" })),
+            ...PAYMENT_METHODS.map((p) => ({ value: p.value, label: p.label, icon: p.icon, group: "Formas de pagamento" })),
+          ]}
+        />
       )}
-      <NativeSelect name="situacao" defaultValue={sp.situacao ?? ""} aria-label="Situação">
-        <option value="">Qualquer situação</option>
-        <option value="verificar">Não reconheço</option>
-        <option value="contestado">Contestados</option>
-        {allowDuplicates && <option value="duplicados">Possíveis duplicados</option>}
-      </NativeSelect>
+      <Picker
+        name="situacao"
+        defaultValue={sp.situacao ?? ""}
+        aria-label="Situação"
+        options={[
+          { value: "", label: "Qualquer situação", icon: CircleDot, muted: true },
+          { value: "verificar", label: "Não reconheço", icon: ShieldQuestion },
+          { value: "contestado", label: "Contestados", icon: ShieldAlert },
+          ...(allowDuplicates ? [{ value: "duplicados", label: "Possíveis duplicados", icon: Copy }] : []),
+        ]}
+      />
       <div className="grid grid-cols-2 gap-2">
         <Input name="min" inputMode="decimal" placeholder="R$ mín." defaultValue={sp.min} className="h-10" aria-label="Valor mínimo" />
         <Input name="max" inputMode="decimal" placeholder="R$ máx." defaultValue={sp.max} className="h-10" aria-label="Valor máximo" />

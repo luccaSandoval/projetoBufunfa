@@ -20,7 +20,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { NativeSelect } from "@/components/bufunfa/native-select";
+import { CategoryPicker } from "@/components/bufunfa/category-picker";
+import { Picker } from "@/components/bufunfa/picker";
 import { FormAlert } from "@/components/bufunfa/form-alert";
 import { getExistingForAccount, getExistingForImport, importAccountStatement, importStatement, type ExistingItem } from "@/lib/actions/imports";
 import { parseAccountPdfText } from "@/lib/import/account";
@@ -118,6 +119,9 @@ export function ImportWizard({ cards, categories, rules, today }: { cards: Card[
   const [reading, setReading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
+  // categorias criadas na revisão: aparecem em todas as linhas
+  const [extraCategories, setExtraCategories] = useState<Category[]>([]);
+  const allCategories = [...categories, ...extraCategories];
 
   const [source, setSource] = useState<ImportSource | null>(null);
   const [result, setResult] = useState<ParseResult | null>(null);
@@ -370,14 +374,12 @@ export function ImportWizard({ cards, categories, rules, today }: { cards: Card[
     <div className="grid gap-4 sm:grid-cols-2">
       <div className="grid gap-1.5">
         <Label htmlFor="card">Cartão</Label>
-        <NativeSelect id="card" value={cardId} onChange={(e) => changeCard(e.target.value)}>
-          {cards.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-              {c.last4 ? ` •••• ${c.last4}` : ""}
-            </option>
-          ))}
-        </NativeSelect>
+        <Picker
+          id="card"
+          value={cardId}
+          onValueChange={changeCard}
+          options={cards.map((c) => ({ value: c.id, label: c.last4 ? `${c.name} •••• ${c.last4}` : c.name, color: c.color, categoryIcon: "credit-card" }))}
+        />
       </div>
       <div className="grid gap-1.5">
         <Label htmlFor="month">Mês da fatura (vencimento)</Label>
@@ -641,38 +643,34 @@ export function ImportWizard({ cards, categories, rules, today }: { cards: Card[
                       aria-label="Nome amigável"
                     />
                     <div className="col-span-2 sm:col-span-1">
-                      <NativeSelect
+                      <CategoryPicker
+                        size="sm"
+                        categories={allCategories}
                         value={r.categoryId}
-                        onChange={(e) => updateRow(r.key, { categoryId: e.target.value })}
-                        className="h-9"
+                        onValueChange={(next) => updateRow(r.key, { categoryId: next })}
+                        onCategoryCreated={(o) =>
+                          setExtraCategories((list) => [
+                            ...list,
+                            { id: o.value, name: o.label, color: o.color ?? "#64748b", icon: o.categoryIcon ?? "tag" } as Category,
+                          ])
+                        }
                         aria-label="Categoria"
-                      >
-                        <option value="">Sem categoria</option>
-                        {categories.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.name}
-                          </option>
-                        ))}
-                      </NativeSelect>
+                      />
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
                     {isAccount ? (
-                      <label className="inline-flex items-center gap-1.5">
+                      <span className="inline-flex items-center gap-1.5">
                         Forma:
-                        <select
+                        <Picker
+                          variant="pill"
                           value={r.paymentMethod}
-                          onChange={(e) => updateRow(r.key, { paymentMethod: e.target.value as PaymentMethod })}
-                          className="h-7 rounded-full border border-input bg-background px-2.5 text-xs outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                          onValueChange={(next) => updateRow(r.key, { paymentMethod: next as PaymentMethod })}
                           aria-label="Forma de pagamento"
-                        >
-                          {ACCOUNT_METHODS.map((p) => (
-                            <option key={p.value} value={p.value}>
-                              {p.label}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
+                          className="bg-background"
+                          options={ACCOUNT_METHODS.map((p) => ({ value: p.value, label: p.label, icon: p.icon }))}
+                        />
+                      </span>
                     ) : (
                     <label className="inline-flex items-center gap-1.5">
                       <input type="checkbox" checked={r.isRefund} onChange={(e) => updateRow(r.key, { isRefund: e.target.checked })} className="accent-primary" />

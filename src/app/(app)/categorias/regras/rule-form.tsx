@@ -6,7 +6,8 @@ import { toast } from "sonner";
 import { applyRule, deleteRule, saveRule } from "@/lib/actions/rules";
 import type { MerchantRule } from "@/lib/import/categorize";
 import type { Category } from "@/lib/types";
-import { NativeSelect } from "@/components/bufunfa/native-select";
+import { CategoryPicker } from "@/components/bufunfa/category-picker";
+import { Picker } from "@/components/bufunfa/picker";
 import { FormAlert } from "@/components/bufunfa/form-alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -55,13 +56,12 @@ export function RuleForm({ rule, categories }: { rule?: MerchantRule; categories
       <div className="grid gap-3 sm:grid-cols-[9rem_1fr]">
         <div className="grid gap-1.5">
           <Label htmlFor={id("match")}>Quando a descrição</Label>
-          <NativeSelect id={id("match")} name="match_type" defaultValue={v?.match_type ?? rule?.match_type ?? "contains"}>
-            {Object.entries(MATCH_LABELS).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </NativeSelect>
+          <Picker
+            id={id("match")}
+            name="match_type"
+            defaultValue={v?.match_type ?? rule?.match_type ?? "contains"}
+            options={Object.entries(MATCH_LABELS).map(([value, label]) => ({ value, label }))}
+          />
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor={id("pattern")}>Texto</Label>
@@ -92,14 +92,13 @@ export function RuleForm({ rule, categories }: { rule?: MerchantRule; categories
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor={id("category")}>Categoria (opcional)</Label>
-          <NativeSelect id={id("category")} name="category_id" defaultValue={v?.category_id ?? rule?.category_id ?? ""}>
-            <option value="">Não mudar a categoria</option>
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </NativeSelect>
+          <CategoryPicker
+            id={id("category")}
+            name="category_id"
+            categories={categories}
+            emptyLabel="Não mudar a categoria"
+            defaultValue={v?.category_id ?? rule?.category_id ?? ""}
+          />
         </div>
       </div>
 

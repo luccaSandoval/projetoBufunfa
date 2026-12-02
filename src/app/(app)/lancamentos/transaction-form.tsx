@@ -2,7 +2,7 @@
 
 import { startTransition, useActionState, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowDownLeft, ArrowUpRight, Copy, Info, Layers } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, CircleCheck, Copy, Info, Layers, ShieldAlert, ShieldQuestion } from "lucide-react";
 import { createTransaction, updateTransaction } from "@/lib/actions/transactions";
 import type { ActionState } from "@/lib/actions/result";
 import { addMonths, creditReferenceMonth, formatDateBR, formatMonthBR, formatMonthShortBR, isISODate, isoToMonthInput, monthOf, todayISO } from "@/lib/dates";
@@ -13,7 +13,8 @@ import type { Card, Category, InstallmentScope, PaymentMethod, Transaction } fro
 import { FormField } from "@/components/bufunfa/form-field";
 import { FormAlert } from "@/components/bufunfa/form-alert";
 import { SelectField } from "@/components/bufunfa/select-field";
-import { NativeSelect } from "@/components/bufunfa/native-select";
+import { CategoryPicker } from "@/components/bufunfa/category-picker";
+import { Picker } from "@/components/bufunfa/picker";
 import { SubmitButton } from "@/components/bufunfa/submit-button";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -177,19 +178,17 @@ export function TransactionForm({ cards, categories, transaction: tx }: Props) {
           disabled={lockPerInstallmentFields}
           required
         />
-        <SelectField
-          name="category_id"
-          label="Categoria"
-          defaultValue={v?.category_id ?? tx?.category_id ?? ""}
-          errors={fe?.category_id}
-        >
-          <option value="">Sem categoria</option>
-          {categories.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </SelectField>
+        <div className="grid gap-1.5">
+          <Label htmlFor="category_id">Categoria</Label>
+          <CategoryPicker
+            id="category_id"
+            name="category_id"
+            categories={categories}
+            defaultValue={v?.category_id ?? tx?.category_id ?? ""}
+            invalid={Boolean(fe?.category_id)}
+          />
+          {fe?.category_id && <p className="text-xs text-destructive">{fe.category_id[0]}</p>}
+        </div>
       </div>
 
       <div className="grid gap-5 sm:grid-cols-2">
@@ -197,32 +196,21 @@ export function TransactionForm({ cards, categories, transaction: tx }: Props) {
           name="payment_method"
           label="Forma de pagamento"
           value={method}
-          onChange={(e) => setMethod(e.target.value as PaymentMethod)}
+          onValueChange={(next) => setMethod(next as PaymentMethod)}
           errors={fe?.payment_method}
           disabled={lockPerInstallmentFields}
-        >
-          {PAYMENT_METHODS.map((p) => (
-            <option key={p.value} value={p.value}>
-              {p.label}
-            </option>
-          ))}
-        </SelectField>
+          options={PAYMENT_METHODS.map((p) => ({ value: p.value, label: p.label, icon: p.icon }))}
+        />
         {method === "credito" && !noCards && (
           <SelectField
             name="card_id"
             label="Cartão"
             value={cardId}
-            onChange={(e) => setCardId(e.target.value)}
+            onValueChange={setCardId}
             errors={fe?.card_id}
             disabled={lockPerInstallmentFields}
-          >
-            {cards.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-                {c.last4 ? ` •${c.last4}` : ""}
-              </option>
-            ))}
-          </SelectField>
+            options={cards.map((c) => ({ value: c.id, label: c.last4 ? `${c.name} •${c.last4}` : c.name, color: c.color, categoryIcon: "credit-card" }))}
+          />
         )}
       </div>
 
@@ -271,11 +259,12 @@ export function TransactionForm({ cards, categories, transaction: tx }: Props) {
                   name="amount_mode"
                   label="O valor informado é"
                   value={amountMode}
-                  onChange={(e) => setAmountMode(e.target.value as "total" | "parcela")}
-                >
-                  <option value="total">Total da compra</option>
-                  <option value="parcela">Valor da parcela</option>
-                </SelectField>
+                  onValueChange={(next) => setAmountMode(next as "total" | "parcela")}
+                  options={[
+                    { value: "total", label: "Total da compra" },
+                    { value: "parcela", label: "Valor da parcela" },
+                  ]}
+                />
               </div>
               {preview && (
                 <p className="rounded-lg bg-primary/10 px-3 py-2 text-sm text-primary">
@@ -324,11 +313,16 @@ export function TransactionForm({ cards, categories, transaction: tx }: Props) {
       {tx && (
         <div className="grid gap-1.5">
           <Label htmlFor="review_status">Situação</Label>
-          <NativeSelect id="review_status" name="review_status" defaultValue={v?.review_status ?? tx.review_status}>
-            <option value="ok">Tudo certo</option>
-            <option value="nao_reconhecido">Não reconheço essa compra</option>
-            <option value="contestado">Contestada com o banco</option>
-          </NativeSelect>
+          <Picker
+            id="review_status"
+            name="review_status"
+            defaultValue={v?.review_status ?? tx.review_status}
+            options={[
+              { value: "ok", label: "Tudo certo", icon: CircleCheck },
+              { value: "nao_reconhecido", label: "Não reconheço essa compra", icon: ShieldQuestion },
+              { value: "contestado", label: "Contestada com o banco", icon: ShieldAlert },
+            ]}
+          />
           <p className="text-xs text-muted-foreground">
             Compras que você não reconhece aparecem em destaque no Resumo até você resolver.
             {isGroupItem && " Vale para as parcelas escolhidas acima."}

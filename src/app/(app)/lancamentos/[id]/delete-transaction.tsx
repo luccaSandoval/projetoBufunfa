@@ -5,7 +5,7 @@ import { Trash2 } from "lucide-react";
 import { deleteTransaction } from "@/lib/actions/transactions";
 import type { InstallmentScope } from "@/lib/types";
 import { Button } from "@/components/ui/button";
-import { NativeSelect } from "@/components/bufunfa/native-select";
+import { Picker } from "@/components/bufunfa/picker";
 
 type Props = { id: string; installment: { number: number; total: number } | null };
 
@@ -29,11 +29,17 @@ export function DeleteTransaction({ id, installment }: Props) {
       className="grid gap-2 sm:grid-cols-[1fr_auto]"
     >
       {installment ? (
-        <NativeSelect name="scope" value={scope} onChange={(e) => setScope(e.target.value as InstallmentScope)} aria-label="Quais parcelas excluir">
-          <option value="one">Só esta parcela ({installment.number}/{installment.total})</option>
-          <option value="following">Esta e as próximas</option>
-          <option value="all">Todas as parcelas</option>
-        </NativeSelect>
+        <Picker
+          name="scope"
+          value={scope}
+          onValueChange={(next) => setScope(next as InstallmentScope)}
+          aria-label="Quais parcelas excluir"
+          options={[
+            { value: "one", label: `Só esta parcela (${installment.number}/${installment.total})` },
+            { value: "following", label: "Esta e as próximas" },
+            { value: "all", label: "Todas as parcelas" },
+          ]}
+        />
       ) : (
         <input type="hidden" name="scope" value="one" />
       )}

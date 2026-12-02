@@ -209,6 +209,13 @@ export default async function ResumoPage({ searchParams }: { searchParams: Promi
             <h2 className="mb-1 text-sm font-semibold">Total nos últimos {HISTORY_MONTHS} meses</h2>
             <p className="mb-3 text-xs text-muted-foreground">{filtered ? "Com os filtros aplicados." : "Por mês da fatura."} Clique numa coluna para ver o mês.</p>
             <MonthlyChart data={chart} />
+            {/* O clique na coluna troca o mês do Resumo; daqui vai para os lançamentos desse mês */}
+            <Link
+              href={buildHref("/lancamentos", spWithMonth)}
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }), "mt-3 w-full rounded-full")}
+            >
+              <ListOrdered aria-hidden /> Ver lançamentos de {formatMonthBR(month)}
+            </Link>
           </section>
 
           {/* Taxas escondidas */}
