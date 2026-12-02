@@ -62,3 +62,40 @@ export async function deleteCategory(categoryId: string) {
   revalidatePath("/lancamentos");
   redirect("/categorias");
 }
+
+/**
+ * Cria uma categoria só com nome e cor (ícone padrão), direto da lista de lançamentos.
+ * Se `transactionId` vier, já coloca o lançamento nela.
+ */
+export async function createCategoryQuick(input: {
+  name: string;
+  color: string;
+  transactionId?: string;
+}): Promise<{ category: { id: string; name: string; color: string; icon: string } } | { error: string }> {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+
+  const parsed = categorySchema.pick({ name: true, color: true }).safeParse(input);
+  if (!parsed.success) return { error: z.flattenError(parsed.error).fieldErrors.name?.[0] ?? "Dados inválidos." };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("categories")
+    .insert({ ...parsed.data, icon: "tag", user_id: user.id })
+    .select("id, name, color, icon")
+    .single();
+  if (error || !data) {
+    if (error?.code === "23505") return { error: "Você já tem uma categoria com esse nome." };
+    return { error: "Não foi possível criar a categoria." };
+  }
+
+  if (input.transactionId && z.uuid().safeParse(input.transactionId).success) {
+    await supabase.from("transactions").update({ category_id: data.id }).eq("id", input.transactionId);
+  }
+
+  revalidatePath("/categorias");
+  revalidatePath("/lancamentos");
+  revalidatePath("/resumo");
+  revalidatePath("/faturas");
+  return { category: data };
+}
