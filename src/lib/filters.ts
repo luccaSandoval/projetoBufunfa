@@ -9,7 +9,7 @@ export type FilterParams = {
   q?: string;
   min?: string;
   max?: string;
-  /** Situação: "verificar" (não reconheço), "contestado". */
+  /** Situação: "verificar" (não reconheço), "contestado", "duplicados" (só em Lançamentos). */
   situacao?: string;
 };
 

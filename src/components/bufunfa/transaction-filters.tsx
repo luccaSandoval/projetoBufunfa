@@ -15,13 +15,15 @@ type Props = {
   categories: Category[];
   /** Esconde o filtro de cartão/forma (ex.: na tela de uma fatura). */
   hideSource?: boolean;
+  /** Mostra a opção "Possíveis duplicados" na situação (só onde a página trata esse filtro). */
+  allowDuplicates?: boolean;
 };
 
 /**
  * Busca por nome, faixa de valor, categoria e cartão/forma de pagamento.
  * Formulário GET: os filtros ficam na URL e funcionam sem JavaScript.
  */
-export function TransactionFilters({ action, sp, cards, categories, hideSource }: Props) {
+export function TransactionFilters({ action, sp, cards, categories, hideSource, allowDuplicates }: Props) {
   const active = hasActiveFilters(sp);
   return (
     <form action={action} className="mb-4 grid gap-2 rounded-xl border p-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -62,6 +64,7 @@ export function TransactionFilters({ action, sp, cards, categories, hideSource }
         <option value="">Qualquer situação</option>
         <option value="verificar">Não reconheço</option>
         <option value="contestado">Contestados</option>
+        {allowDuplicates && <option value="duplicados">Possíveis duplicados</option>}
       </NativeSelect>
       <div className="grid grid-cols-2 gap-2">
         <Input name="min" inputMode="decimal" placeholder="R$ mín." defaultValue={sp.min} className="h-10" aria-label="Valor mínimo" />

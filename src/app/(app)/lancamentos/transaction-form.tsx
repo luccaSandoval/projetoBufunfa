@@ -1,11 +1,11 @@
 "use client";
 
-import { useActionState, useMemo, useState } from "react";
+import { startTransition, useActionState, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowDownLeft, ArrowUpRight, Info, Layers } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Copy, Info, Layers } from "lucide-react";
 import { createTransaction, updateTransaction } from "@/lib/actions/transactions";
 import type { ActionState } from "@/lib/actions/result";
-import { addMonths, creditReferenceMonth, formatMonthBR, formatMonthShortBR, isISODate, isoToMonthInput, monthOf, todayISO } from "@/lib/dates";
+import { addMonths, creditReferenceMonth, formatDateBR, formatMonthBR, formatMonthShortBR, isISODate, isoToMonthInput, monthOf, todayISO } from "@/lib/dates";
 import { MAX_INSTALLMENTS, splitAmount } from "@/lib/installments";
 import { formatBRL, parseBRLToCents } from "@/lib/money";
 import { PAYMENT_METHODS } from "@/lib/payment-methods";
@@ -72,7 +72,18 @@ export function TransactionForm({ cards, categories, transaction: tx }: Props) {
   const noCards = method === "credito" && cards.length === 0;
 
   return (
-    <form action={action} className="grid max-w-xl gap-5" noValidate>
+    <form
+      // Envio manual: com <form action>, o React limpa o formulário quando a ação volta
+      // (erro ou aviso de duplicado) e os selects voltavam ao valor inicial.
+      onSubmit={(e) => {
+        e.preventDefault();
+        const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLElement | null;
+        const formData = new FormData(e.currentTarget, submitter);
+        startTransition(() => action(formData));
+      }}
+      className="grid max-w-xl gap-5"
+      noValidate
+    >
       {state?.error && <FormAlert>{state.error}</FormAlert>}
 
       {isGroupItem && tx && (
@@ -353,6 +364,42 @@ export function TransactionForm({ cards, categories, transaction: tx }: Props) {
           </div>
         </div>
       </details>
+
+      {state?.duplicates && state.duplicates.length > 0 && (
+        <div role="alert" className="grid gap-3 rounded-2xl border border-amber-500/50 bg-amber-500/10 p-4">
+          <p className="flex items-start gap-2 text-sm font-medium text-amber-900 dark:text-amber-200">
+            <Copy className="mt-0.5 size-4 shrink-0" aria-hidden />
+            {state.duplicates.length === 1
+              ? "Já existe um lançamento parecido (mesma data e mesmo valor). Quer salvar mesmo assim?"
+              : `Já existem ${state.duplicates.length} lançamentos parecidos (mesma data e mesmo valor). Quer salvar mesmo assim?`}
+          </p>
+          <ul className="divide-y overflow-hidden rounded-xl border bg-background text-sm">
+            {state.duplicates.map((d) => (
+              <li key={d.id}>
+                <Link href={`/lancamentos/${d.id}`} target="_blank" className="flex items-center justify-between gap-3 px-3 py-2 hover:bg-muted">
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium">{d.title}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {formatDateBR(d.purchase_date)} · {d.source}
+                    </span>
+                  </span>
+                  <span className="shrink-0 font-semibold tabular-nums">{formatBRL(d.amount_cents)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <div className="flex flex-wrap gap-2">
+            {/* mantém a escolha "salvar e lançar outro" do envio anterior */}
+            {v?.intent && <input type="hidden" name="intent" value={v.intent} />}
+            <Button type="submit" name="confirm_duplicate" value="1" disabled={pending}>
+              Salvar mesmo assim
+            </Button>
+            <Link href="/lancamentos" className={buttonVariants({ variant: "outline" })}>
+              Não salvar
+            </Link>
+          </div>
+        </div>
+      )}
 
       <div className="flex flex-wrap gap-2">
         <SubmitButton pending={pending}>{isEdit ? "Salvar alterações" : "Salvar lançamento"}</SubmitButton>

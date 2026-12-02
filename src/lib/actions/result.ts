@@ -5,6 +5,8 @@ export type ActionState =
       fieldErrors?: Partial<Record<string, string[]>>;
       /** O que foi digitado, para o formulário não perder os dados ao mostrar erros. */
       values?: Record<string, string>;
+      /** Lançamentos parecidos já salvos: o formulário pede confirmação antes de salvar. */
+      duplicates?: { id: string; title: string; amount_cents: number; purchase_date: string; source: string }[];
     }
   | undefined;
 

@@ -8,8 +8,8 @@ import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import { parseBRLToCents } from "@/lib/money";
 import { addMonths, creditReferenceMonth, isISODate, monthInputToISO, monthOf } from "@/lib/dates";
 import { MAX_INSTALLMENTS, splitAmount } from "@/lib/installments";
-import { PAYMENT_METHOD_VALUES } from "@/lib/payment-methods";
-import type { Card, InstallmentScope, Transaction } from "@/lib/types";
+import { PAYMENT_METHOD_VALUES, paymentMethodInfo } from "@/lib/payment-methods";
+import { transactionTitle, type Card, type InstallmentScope, type Transaction } from "@/lib/types";
 import { formBool, formText, formValues, type ActionState } from "./result";
 
 // ---------------------------------------------------------------------------
@@ -101,6 +101,29 @@ async function ensureStatements(supabase: SupabaseClient, userId: string, cardId
   return new Map((data ?? []).map((s: { id: string; reference_month: string }) => [s.reference_month, s.id]));
 }
 
+/** Lançamentos já salvos com a mesma data, o mesmo valor e o mesmo tipo (gasto/estorno). */
+async function findSimilar(
+  supabase: SupabaseClient,
+  q: { purchase_date: string; amounts: number[]; is_refund: boolean; excludeId?: string },
+) {
+  let query = supabase
+    .from("transactions")
+    .select("*, cards(name)")
+    .eq("purchase_date", q.purchase_date)
+    .eq("is_refund", q.is_refund)
+    .in("amount_cents", [...new Set(q.amounts)])
+    .limit(5);
+  if (q.excludeId) query = query.neq("id", q.excludeId);
+  const { data } = await query;
+  return ((data ?? []) as (Transaction & { cards: { name: string } | null })[]).map((t) => ({
+    id: t.id,
+    title: transactionTitle(t) + (t.installment_number ? ` (${t.installment_number}/${t.installment_total})` : ""),
+    amount_cents: t.amount_cents,
+    purchase_date: t.purchase_date,
+    source: t.payment_method === "credito" ? (t.cards?.name ?? "Cartão") : paymentMethodInfo(t.payment_method).label,
+  }));
+}
+
 // ---------------------------------------------------------------------------
 // Criar
 // ---------------------------------------------------------------------------
@@ -126,6 +149,16 @@ export async function createTransaction(_prev: ActionState, formData: FormData):
   const amounts = n === 1 ? [d.amount_cents] : d.amount_mode === "total" ? splitAmount(d.amount_cents, n) : Array(n).fill(d.amount_cents);
   if (amounts.some((a) => a <= 0)) return { fieldErrors: { amount: ["Valor pequeno demais para tantas parcelas."] }, values: formValues(formData) };
   const months = amounts.map((_, i) => addMonths(firstMonth, i));
+
+  // Já existe algo parecido? Pede confirmação antes (o botão "Salvar mesmo assim" manda confirm_duplicate=1).
+  if (formData.get("confirm_duplicate") !== "1") {
+    const duplicates = await findSimilar(supabase, {
+      purchase_date: d.purchase_date,
+      amounts: [d.amount_cents, amounts[0]],
+      is_refund: d.is_refund,
+    });
+    if (duplicates.length) return { duplicates, values: formValues(formData) };
+  }
 
   let groupId: string | null = null;
   if (n > 1) {
