@@ -59,7 +59,14 @@ export default async function ResumoPage({ searchParams }: { searchParams: Promi
 
   const chart = Array.from({ length: HISTORY_MONTHS }, (_, i) => {
     const m = addMonths(firstMonth, i);
-    return { month: m, label: formatMonthShortBR(m), cents: sumTransactions(history.filter((t) => t.reference_month === m)).net, current: m === month };
+    return {
+      month: m,
+      label: formatMonthShortBR(m),
+      cents: sumTransactions(history.filter((t) => t.reference_month === m)).net,
+      current: m === month,
+      // abre o Resumo daquele mês, mantendo os filtros
+      href: buildHref("/resumo", sp, { mes: m.slice(0, 7) }),
+    };
   });
 
   const fees = current.filter((t) => t.is_fee && !t.is_refund);
@@ -200,7 +207,7 @@ export default async function ResumoPage({ searchParams }: { searchParams: Promi
 
           <section className="rounded-xl border p-4">
             <h2 className="mb-1 text-sm font-semibold">Total nos últimos {HISTORY_MONTHS} meses</h2>
-            <p className="mb-3 text-xs text-muted-foreground">{filtered ? "Com os filtros aplicados." : "Por mês da fatura."}</p>
+            <p className="mb-3 text-xs text-muted-foreground">{filtered ? "Com os filtros aplicados." : "Por mês da fatura."} Clique numa coluna para ver o mês.</p>
             <MonthlyChart data={chart} />
           </section>
 

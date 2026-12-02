@@ -17,7 +17,20 @@ function sourceLabel(t: Transaction, cardsById: Map<string, Card>) {
  * Linha clicável (abre o lançamento) com a categoria editável ali mesmo.
  * O link cobre a linha inteira; o seletor fica por cima dele.
  */
-export function TransactionRow({ t, category, categories, source }: { t: Transaction; category?: Category; categories: Category[]; source: string }) {
+export function TransactionRow({
+  t,
+  category,
+  categories,
+  source,
+  showDate,
+}: {
+  t: Transaction;
+  category?: Category;
+  categories: Category[];
+  source: string;
+  /** Mostra a data na linha (quando a lista não está agrupada por dia). */
+  showDate?: boolean;
+}) {
   const amount = signedAmount(t);
   return (
     <li className="relative flex items-center gap-3 px-3 py-3 transition-colors hover:bg-muted sm:px-4">
@@ -29,6 +42,7 @@ export function TransactionRow({ t, category, categories, source }: { t: Transac
         <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
           <CategoryQuickSelect transactionId={t.id} categoryId={t.category_id} categories={categories} className="relative z-10" />
           <span className="truncate">
+            {showDate && <>{formatDateBR(t.purchase_date)} · </>}
             {source}
             {t.installment_number && (
               <>
@@ -53,12 +67,50 @@ export function TransactionRow({ t, category, categories, source }: { t: Transac
   );
 }
 
-/** Lista de lançamentos agrupada pela data da compra. */
-export function TransactionList({ transactions, cards, categories }: { transactions: Transaction[]; cards: Card[]; categories: Category[] }) {
+/**
+ * Lista de lançamentos na ordem recebida. Agrupa pela data da compra quando a ordem é por data;
+ * com `groupByDate={false}` (ordem por valor) vira uma lista só, com a data em cada linha.
+ */
+export function TransactionList({
+  transactions,
+  cards,
+  categories,
+  groupByDate = true,
+}: {
+  transactions: Transaction[];
+  cards: Card[];
+  categories: Category[];
+  groupByDate?: boolean;
+}) {
   const cardsById = new Map(cards.map((c) => [c.id, c]));
   const categoriesById = new Map(categories.map((c) => [c.id, c]));
   const byDate = new Map<string, Transaction[]>();
   for (const t of transactions) byDate.set(t.purchase_date, [...(byDate.get(t.purchase_date) ?? []), t]);
+  const count = (
+    <p className="text-center text-xs text-muted-foreground">
+      {transactions.length} {transactions.length === 1 ? "lançamento" : "lançamentos"}
+    </p>
+  );
+
+  if (!groupByDate) {
+    return (
+      <div className="grid min-w-0 gap-4">
+        <ul className="min-w-0 divide-y overflow-hidden rounded-xl border">
+          {transactions.map((t) => (
+            <TransactionRow
+              key={t.id}
+              t={t}
+              category={t.category_id ? categoriesById.get(t.category_id) : undefined}
+              categories={categories}
+              source={sourceLabel(t, cardsById)}
+              showDate
+            />
+          ))}
+        </ul>
+        {count}
+      </div>
+    );
+  }
 
   return (
     <div className="grid min-w-0 gap-4">
@@ -72,9 +124,7 @@ export function TransactionList({ transactions, cards, categories }: { transacti
           </ul>
         </section>
       ))}
-      <p className="text-center text-xs text-muted-foreground">
-        {transactions.length} {transactions.length === 1 ? "lançamento" : "lançamentos"}
-      </p>
+      {count}
     </div>
   );
 }

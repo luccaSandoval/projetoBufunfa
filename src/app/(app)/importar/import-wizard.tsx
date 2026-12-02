@@ -15,6 +15,7 @@ import {
   RotateCcw,
   Sparkles,
   TriangleAlert,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -116,6 +117,7 @@ export function ImportWizard({ cards, categories, rules, today }: { cards: Card[
   const [needsPassword, setNeedsPassword] = useState(false);
   const [reading, setReading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
 
   const [source, setSource] = useState<ImportSource | null>(null);
   const [result, setResult] = useState<ParseResult | null>(null);
@@ -244,6 +246,14 @@ export function ImportWizard({ cards, categories, rules, today }: { cards: Card[
         return r;
       });
     });
+  }
+
+  /** Escolhe (ou troca) o arquivo; null limpa. */
+  function pickFile(next: File | null) {
+    setFile(next);
+    setNeedsPassword(false);
+    setPassword("");
+    setError(null);
   }
 
   function reset() {
@@ -390,30 +400,71 @@ export function ImportWizard({ cards, categories, rules, today }: { cards: Card[
         )}
         <div className="grid gap-1.5">
           <Label htmlFor="file">{isAccount ? "Arquivo do extrato" : "Arquivo da fatura"}</Label>
-          <label
-            htmlFor="file"
-            className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-dashed px-4 py-8 text-center transition-colors hover:bg-muted"
+          {/* Arrastar e soltar também troca o arquivo */}
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragging(false);
+              const dropped = e.dataTransfer.files?.[0];
+              if (dropped) pickFile(dropped);
+            }}
+            className={cn("rounded-xl transition-colors", dragging && "bg-primary/5 ring-2 ring-primary/40")}
           >
-            <FileUp className="size-8 text-primary" aria-hidden />
             {file ? (
-              <span className="text-sm font-medium break-all">{file.name}</span>
+              <div className="flex items-center gap-3 rounded-xl border p-3">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                  <FileText className="size-5" aria-hidden />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium" title={file.name}>
+                    {file.name}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {(detectSource(file) ?? "arquivo").toUpperCase()} · {file.size < 1024 * 1024 ? `${Math.max(1, Math.round(file.size / 1024))} KB` : `${(file.size / 1024 / 1024).toFixed(1)} MB`}
+                  </p>
+                </div>
+                <label
+                  htmlFor="file"
+                  className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors hover:bg-muted"
+                >
+                  <RotateCcw className="size-3.5" aria-hidden /> Trocar
+                </label>
+                <button
+                  type="button"
+                  onClick={() => pickFile(null)}
+                  className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  aria-label="Remover arquivo"
+                >
+                  <X className="size-4" aria-hidden />
+                </button>
+              </div>
             ) : (
-              <span className="text-sm font-medium">Toque para escolher o PDF, CSV ou OFX</span>
+              <label
+                htmlFor="file"
+                className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-dashed px-4 py-8 text-center transition-colors hover:bg-muted"
+              >
+                <FileUp className="size-8 text-primary" aria-hidden />
+                <span className="text-sm font-medium">Toque para escolher ou arraste o PDF, CSV ou OFX</span>
+                <span className="text-xs text-muted-foreground">
+                  {isAccount ? "Baixe o extrato da conta corrente no app ou site do banco." : "Baixe a fatura no app ou site do seu banco. Funciona com qualquer banco."}
+                </span>
+              </label>
             )}
-            <span className="text-xs text-muted-foreground">
-              {isAccount ? "Baixe o extrato da conta corrente no app ou site do banco." : "Baixe a fatura no app ou site do seu banco. Funciona com qualquer banco."}
-            </span>
-          </label>
+          </div>
           <input
             id="file"
             type="file"
             accept=".pdf,.csv,.ofx,.qfx,.txt,application/pdf,text/csv"
             className="sr-only"
             onChange={(e) => {
-              setFile(e.target.files?.[0] ?? null);
-              setNeedsPassword(false);
-              setPassword("");
-              setError(null);
+              pickFile(e.target.files?.[0] ?? null);
+              // permite escolher de novo o mesmo arquivo (senão o navegador não avisa a mudança)
+              e.target.value = "";
             }}
           />
         </div>
@@ -455,8 +506,15 @@ export function ImportWizard({ cards, categories, rules, today }: { cards: Card[
   return (
     <div className="grid gap-5 pb-40 md:pb-24">
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="ghost" onClick={reset} className="h-9">
-          <ArrowLeft aria-hidden /> Outro arquivo
+        <Button
+          variant="ghost"
+          onClick={() => {
+            reset();
+            pickFile(null);
+          }}
+          className="h-9"
+        >
+          <ArrowLeft aria-hidden /> Trocar arquivo
         </Button>
         <p className="text-sm text-muted-foreground">
           {isAccount ? "Extrato da conta" : "Fatura do cartão"} · {file?.name} · {source?.toUpperCase()}

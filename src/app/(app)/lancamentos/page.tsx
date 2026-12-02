@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Copy, ListOrdered, Plus, SearchX } from "lucide-react";
+import { ArrowDownUp, Copy, ListOrdered, Plus, SearchX } from "lucide-react";
 import { PageHeader } from "@/components/bufunfa/page-header";
 import { EmptyState } from "@/components/bufunfa/empty-state";
 import { FormAlert } from "@/components/bufunfa/form-alert";
@@ -10,7 +10,17 @@ import { TotalsRow, TransactionList, sumTransactions } from "@/components/bufunf
 import { buttonVariants } from "@/components/ui/button";
 import { getCards, getCategories, getTransactions } from "@/lib/data/queries";
 import { findDuplicates } from "@/lib/duplicates";
-import { buildHref, hasActiveFilters, monthFromParams, toQueryFilters, type FilterParams } from "@/lib/filters";
+import {
+  SORT_OPTIONS,
+  buildHref,
+  hasActiveFilters,
+  monthFromParams,
+  sortFromParams,
+  sortTransactions,
+  toQueryFilters,
+  type FilterParams,
+} from "@/lib/filters";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Lançamentos" };
 
@@ -29,7 +39,8 @@ export default async function LancamentosPage({ searchParams }: { searchParams: 
   // "Possíveis duplicados": mesmo valor, data, tipo e parcela dentro do que foi buscado
   const onlyDuplicates = sp.situacao === "duplicados";
   const duplicates = findDuplicates(fetched);
-  const transactions = onlyDuplicates ? duplicates : fetched;
+  const order = sortFromParams(sp);
+  const transactions = sortTransactions(onlyDuplicates ? duplicates : fetched, order);
 
   const hasFilters = hasActiveFilters(sp);
   const totals = sumTransactions(transactions);
@@ -90,6 +101,27 @@ export default async function LancamentosPage({ searchParams }: { searchParams: 
       <TransactionFilters action="/lancamentos" sp={sp} cards={cards} categories={categories} allowDuplicates />
       <TotalsRow {...totals} />
 
+      {transactions.length > 1 && (
+        <nav aria-label="Ordenar lançamentos" className="mb-3 flex flex-wrap items-center gap-1.5">
+          <span className="mr-1 inline-flex items-center gap-1 text-xs text-muted-foreground">
+            <ArrowDownUp className="size-3.5" aria-hidden /> Ordenar:
+          </span>
+          {SORT_OPTIONS.map((o) => (
+            <Link
+              key={o.value}
+              href={buildHref("/lancamentos", sp, { ordem: o.value === "recentes" ? undefined : o.value })}
+              aria-current={order === o.value ? "true" : undefined}
+              className={cn(
+                "rounded-full border px-3 py-1 text-xs font-medium transition-colors hover:bg-muted",
+                order === o.value && "border-primary/50 bg-primary/10 text-primary hover:bg-primary/15",
+              )}
+            >
+              {o.label}
+            </Link>
+          ))}
+        </nav>
+      )}
+
       {transactions.length === 0 ? (
         hasFilters ? (
           <EmptyState icon={SearchX} title="Nada encontrado" description="Nenhum lançamento bate com esses filtros. Tente afrouxar um pouco." />
@@ -102,7 +134,7 @@ export default async function LancamentosPage({ searchParams }: { searchParams: 
           />
         )
       ) : (
-        <TransactionList transactions={transactions} cards={cards} categories={categories} />
+        <TransactionList transactions={transactions} cards={cards} categories={categories} groupByDate={order === "recentes" || order === "antigos"} />
       )}
     </>
   );
