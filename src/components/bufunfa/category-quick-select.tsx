@@ -21,12 +21,16 @@ export function CategoryQuickSelect({
 }) {
   const [pending, startTransition] = useTransition();
   const [value, setValue] = useOptimistic(categoryId ?? "");
+  // a pílula ganha a cor da categoria escolhida (fundo clarinho, borda um pouco mais forte)
+  const color = categories.find((c) => c.id === value)?.color;
+  const pill = color ? { backgroundColor: `${color}26`, borderColor: `${color}66` } : undefined;
 
   return (
     <span className={cn("relative inline-flex max-w-full", className)}>
       <select
         value={value}
         disabled={pending}
+        style={pill}
         aria-label="Categoria do lançamento"
         onChange={(e) => {
           const next = e.target.value;
@@ -37,8 +41,8 @@ export function CategoryQuickSelect({
           });
         }}
         className={cn(
-          "h-7 max-w-full cursor-pointer appearance-none truncate rounded-md border border-input bg-background pl-2 pr-6 text-xs outline-none transition-colors hover:bg-muted focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60 dark:bg-input/30",
-          !value && "border-dashed text-muted-foreground",
+          "h-7 max-w-full cursor-pointer appearance-none truncate rounded-full border pl-3 pr-7 text-xs font-medium text-foreground shadow-xs outline-none transition-[filter,box-shadow] hover:brightness-95 focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60 dark:hover:brightness-125",
+          !value && "border-dashed border-muted-foreground/50 bg-muted text-muted-foreground",
         )}
       >
         <option value="">Sem categoria</option>
@@ -49,9 +53,9 @@ export function CategoryQuickSelect({
         ))}
       </select>
       {pending ? (
-        <LoaderCircle className="pointer-events-none absolute right-1.5 top-1/2 size-3.5 -translate-y-1/2 animate-spin text-muted-foreground" aria-hidden />
+        <LoaderCircle className="pointer-events-none absolute right-2 top-1/2 size-3.5 -translate-y-1/2 animate-spin text-muted-foreground" aria-hidden />
       ) : (
-        <ChevronDown className="pointer-events-none absolute right-1.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
+        <ChevronDown className="pointer-events-none absolute right-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
       )}
     </span>
   );
