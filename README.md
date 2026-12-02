@@ -50,8 +50,8 @@ Veja `.env.example`. Resumo:
 3. Aplique as migrations da pasta `supabase/migrations`, em ordem:
    - **Pelo painel:** abra **SQL Editor → New query**, cole o conteúdo de cada arquivo `.sql` e clique em **Run**.
    - **Pela CLI** (opcional): `npx supabase link --project-ref <ref>` e depois `npx supabase db push`.
-4. Em **Authentication → URL Configuration**, defina o **Site URL** (ex.: `http://localhost:3001`) e adicione
-   `http://localhost:3001/auth/callback` em **Redirect URLs**.
+4. Em **Authentication → URL Configuration**, defina o **Site URL** (ex.: `http://localhost:3000`) e adicione
+   `http://localhost:3000/auth/callback` em **Redirect URLs**.
 
 ### Modelo de dados
 
@@ -67,6 +67,22 @@ Veja `.env.example`. Resumo:
 
 Todas as tabelas têm **Row Level Security**: cada usuário só acessa os próprios dados.
 Valores são guardados em **centavos** (`bigint`).
+
+## Deploy na Vercel
+
+O deploy é automático a cada `git push` na branch `main`.
+
+1. Em https://vercel.com, entre com a conta do GitHub dona do repositório.
+2. **Add New → Project** → importe `projetoBufunfa` (se ele não aparecer, clique em
+   *Adjust GitHub App Permissions* e libere o repositório).
+3. Framework: **Next.js** (detectado sozinho). Não altere os comandos de build.
+4. Em **Environment Variables**, cadastre as mesmas variáveis do `.env.local`
+   (`NEXT_PUBLIC_SITE_URL` = a URL do app na Vercel, ex.: `https://bufunfa.vercel.app`).
+5. **Deploy**.
+6. No Supabase, em **Authentication → URL Configuration**, adicione a URL da Vercel e
+   `https://<sua-url>/auth/callback` em **Redirect URLs**.
+
+Mudou uma variável de ambiente? Faça um **Redeploy** em *Deployments* para ela valer.
 
 ## Estrutura de pastas
 
