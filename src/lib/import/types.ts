@@ -1,3 +1,5 @@
+import type { PaymentMethod } from "../types";
+
 /** Formato de origem de uma fatura importada (espelha o enum statement_source). */
 export type ImportSource = "pdf" | "csv" | "ofx";
 
@@ -13,6 +15,10 @@ export type ParsedItem = {
   isFee: boolean;
   installmentNumber: number | null;
   installmentTotal: number | null;
+  /** Só no extrato de conta: forma de pagamento deduzida da descrição. */
+  paymentMethod?: PaymentMethod;
+  /** Motivo para a linha vir desmarcada na revisão (ex.: transferência para si mesmo). */
+  uncheckedReason?: string;
 };
 
 export type ParseResult = {

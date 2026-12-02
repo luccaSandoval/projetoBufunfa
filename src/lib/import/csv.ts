@@ -2,6 +2,7 @@ import Papa from "papaparse";
 import type { ParseContext, ParseResult } from "./types";
 import { detectBank, normalize, parseAmountToken, parseDateToken, shouldFlipSigns } from "./text";
 import { finalizeRows, type RawRow } from "./finalize";
+import { finalizeAccountRows } from "./account";
 
 /**
  * CSV de qualquer banco: descobre as colunas pelo cabeçalho
@@ -51,7 +52,8 @@ function guessByContent(rows: string[][], ctx: ParseContext) {
   return { date, amount, description };
 }
 
-export function parseCsv(content: string, ctx: ParseContext): ParseResult {
+/** `mode: "account"`: extrato de conta (só as saídas viram lançamentos). */
+export function parseCsv(content: string, ctx: ParseContext, mode: "card" | "account" = "card"): ParseResult {
   const warnings: string[] = [];
   const parsed = Papa.parse<string[]>(content.replace(/^﻿/, ""), { skipEmptyLines: "greedy" });
   const rows = parsed.data.filter((r) => r.some((c) => c.trim()));
@@ -127,6 +129,16 @@ export function parseCsv(content: string, ctx: ParseContext): ParseResult {
       installmentNumber,
       installmentTotal,
     });
+  }
+
+  if (mode === "account") {
+    const items = finalizeAccountRows(
+      raw.map((r) => ({ date: r.date, description: r.description, cents: r.cents, outflow: r.negative && !r.typeCredit })),
+      warnings,
+      null,
+    );
+    if (skipped) warnings.push(`${skipped} linha(s) sem data, descrição ou valor ignorada(s).`);
+    return { items, warnings, bank: detectBank(content), statementTotalCents: null, dueDate: null };
   }
 
   // Extrato de conta: gasto vem negativo. Inverte para gasto = positivo.

@@ -4,6 +4,8 @@ import { useMemo, useState, useTransition } from "react";
 import {
   ArrowLeft,
   CheckCheck,
+  CreditCard,
+  Landmark,
   Copy,
   FileText,
   FileUp,
@@ -19,16 +21,19 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/bufunfa/native-select";
 import { FormAlert } from "@/components/bufunfa/form-alert";
-import { getExistingForImport, importStatement, type ExistingItem } from "@/lib/actions/imports";
+import { getExistingForAccount, getExistingForImport, importAccountStatement, importStatement, type ExistingItem } from "@/lib/actions/imports";
+import { parseAccountPdfText } from "@/lib/import/account";
 import { parseCsv } from "@/lib/import/csv";
 import { parseOfx } from "@/lib/import/ofx";
 import { parsePdfText } from "@/lib/import/pdf-parse";
 import { extractPdfText, PdfPasswordError } from "@/lib/import/pdf-text";
 import { merchantKey, suggest, type MerchantRule } from "@/lib/import/categorize";
 import type { ImportSource, ParseResult } from "@/lib/import/types";
-import { addMonths, creditReferenceMonth, daysInMonth, formatMonthBR, isoToMonthInput, monthInputToISO } from "@/lib/dates";
+import { addMonths, creditReferenceMonth, daysInMonth, formatDateBR, formatMonthBR, isoToMonthInput, monthInputToISO, monthOf } from "@/lib/dates";
 import { formatBRL, parseBRLToCents } from "@/lib/money";
-import type { Card, Category } from "@/lib/types";
+import { PAYMENT_METHODS } from "@/lib/payment-methods";
+import type { Card, Category, PaymentMethod } from "@/lib/types";
+import Link from "next/link";
 import { cn } from "@/lib/utils";
 
 type Row = {
@@ -43,6 +48,10 @@ type Row = {
   isFee: boolean;
   installmentNumber: number | null;
   installmentTotal: number | null;
+  /** Extrato de conta: Pix, débito, boleto… */
+  paymentMethod: PaymentMethod;
+  /** Por que a linha veio desmarcada (ex.: "para você mesmo"). */
+  uncheckedReason?: string;
   /** Sugestões iniciais, para saber o que o usuário mudou (aprendizado). */
   suggestedCategoryId: string;
   suggestedDisplayName: string;
@@ -93,9 +102,14 @@ function isDuplicate(row: Pick<Row, "date" | "amount" | "isRefund" | "installmen
   );
 }
 
+type Kind = "card" | "account";
+const ACCOUNT_METHODS = PAYMENT_METHODS.filter((p) => p.value !== "credito");
+
 export function ImportWizard({ cards, categories, rules, today }: { cards: Card[]; categories: Category[]; rules: MerchantRule[]; today: string }) {
-  const [cardId, setCardId] = useState(cards[0].id);
-  const [month, setMonth] = useState(() => isoToMonthInput(lastClosedStatementMonth(cards[0], today)));
+  // Fatura do cartão ou extrato da conta corrente
+  const [kind, setKind] = useState<Kind>(cards.length ? "card" : "account");
+  const [cardId, setCardId] = useState(cards[0]?.id ?? "");
+  const [month, setMonth] = useState(() => (cards[0] ? isoToMonthInput(lastClosedStatementMonth(cards[0], today)) : today.slice(0, 7)));
   const [monthTouched, setMonthTouched] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [password, setPassword] = useState("");
@@ -112,21 +126,22 @@ export function ImportWizard({ cards, categories, rules, today }: { cards: Card[
   const [saving, startSaving] = useTransition();
 
   const card = cards.find((c) => c.id === cardId) ?? cards[0];
-  const refMonth = monthInputToISO(month) ?? lastClosedStatementMonth(card, today);
+  const refMonth = monthInputToISO(month) ?? (card ? lastClosedStatementMonth(card, today) : monthOf(today));
+  const isAccount = kind === "account";
   const step = result ? "review" : "upload";
 
   function changeCard(id: string) {
     setCardId(id);
     const next = cards.find((c) => c.id === id);
     if (next && !monthTouched) setMonth(isoToMonthInput(lastClosedStatementMonth(next, today)));
-    if (result) void refreshExisting(id, monthInputToISO(month) ?? refMonth);
+    if (result && !isAccount) void refreshExisting(id, monthInputToISO(month) ?? refMonth);
   }
 
   function changeMonth(value: string) {
     setMonth(value);
     setMonthTouched(true);
     const iso = monthInputToISO(value);
-    if (result && iso) void refreshExisting(cardId, iso);
+    if (result && iso && !isAccount) void refreshExisting(cardId, iso);
   }
 
   async function refreshExisting(id: string, m: string) {
@@ -135,7 +150,8 @@ export function ImportWizard({ cards, categories, rules, today }: { cards: Card[
 
   async function readFile() {
     setError(null);
-    if (!file) return setError("Escolha o arquivo da fatura.");
+    if (!file) return setError(isAccount ? "Escolha o arquivo do extrato." : "Escolha o arquivo da fatura.");
+    if (!isAccount && !card) return setError("Cadastre um cartão para importar faturas.");
     const src = detectSource(file);
     if (!src) return setError("Formato não suportado. Use PDF, CSV ou OFX.");
     if (file.size > 15 * 1024 * 1024) return setError("Arquivo grande demais (máximo 15 MB).");
@@ -146,21 +162,27 @@ export function ImportWizard({ cards, categories, rules, today }: { cards: Card[
       let text: string | null = null;
       if (src === "pdf") {
         text = await extractPdfText(await file.arrayBuffer(), password);
-        parsed = parsePdfText(text, { referenceMonth: refMonth });
+        parsed = isAccount ? parseAccountPdfText(text, monthOf(today)) : parsePdfText(text, { referenceMonth: refMonth });
       } else {
         const content = await readText(file);
-        parsed = src === "ofx" ? parseOfx(content) : parseCsv(content, { referenceMonth: refMonth });
+        const mode = isAccount ? "account" : "card";
+        parsed = src === "ofx" ? parseOfx(content, mode) : parseCsv(content, { referenceMonth: isAccount ? monthOf(today) : refMonth }, mode);
       }
       setNeedsPassword(false);
 
       // O vencimento lido da fatura define o mês, a menos que o usuário tenha escolhido outro
       let effectiveMonth = refMonth;
-      if (parsed.dueDate && !monthTouched) {
+      if (!isAccount && parsed.dueDate && !monthTouched) {
         effectiveMonth = `${parsed.dueDate.slice(0, 7)}-01`;
         setMonth(isoToMonthInput(effectiveMonth));
       }
 
-      const found = await getExistingForImport(cardId, effectiveMonth);
+      const dates = parsed.items.map((i) => i.date).sort();
+      const found = isAccount
+        ? dates.length
+          ? await getExistingForAccount(dates[0], dates[dates.length - 1])
+          : []
+        : await getExistingForImport(cardId, effectiveMonth);
       const built: Row[] = parsed.items.map((item, i) => {
         const s = suggest(item.description, rules, categories, { isFee: item.isFee });
         const row: Row = {
@@ -175,12 +197,14 @@ export function ImportWizard({ cards, categories, rules, today }: { cards: Card[
           isFee: item.isFee,
           installmentNumber: item.installmentNumber,
           installmentTotal: item.installmentTotal,
+          paymentMethod: item.paymentMethod ?? "credito",
+          uncheckedReason: item.uncheckedReason,
           suggestedCategoryId: s.categoryId ?? "",
           suggestedDisplayName: s.displayName ?? "",
           fromRule: s.fromRule,
           touched: false,
         };
-        row.include = !isDuplicate(row, found, effectiveMonth);
+        row.include = !row.uncheckedReason && !isDuplicate(row, found, effectiveMonth);
         return row;
       });
 
@@ -255,6 +279,23 @@ export function ImportWizard({ cards, categories, rules, today }: { cards: Card[
       : [];
 
     startSaving(async () => {
+      if (isAccount) {
+        const res = await importAccountStatement({
+          source: source!,
+          items: selected.map((r) => ({
+            purchase_date: r.date,
+            description_original: r.description.trim(),
+            display_name: r.displayName.trim() || null,
+            amount_cents: parseBRLToCents(r.amount)!,
+            category_id: r.categoryId || null,
+            is_fee: r.isFee,
+            payment_method: r.paymentMethod === "credito" ? "debito" : r.paymentMethod,
+          })),
+          rules: learned,
+        });
+        if (res?.error) setError(res.error);
+        return;
+      }
       const res = await importStatement({
         card_id: cardId,
         reference_month: refMonth,
@@ -280,7 +321,42 @@ export function ImportWizard({ cards, categories, rules, today }: { cards: Card[
   // -------------------------------------------------------------------------
   // Passo 1: escolher cartão, mês e arquivo
   // -------------------------------------------------------------------------
-  const cardAndMonth = (
+  const kindSwitch = (
+    <div role="radiogroup" aria-label="O que você vai importar" className="grid grid-cols-2 gap-1 rounded-full border bg-muted/50 p-1 sm:w-fit">
+      {(
+        [
+          { value: "card", label: "Fatura do cartão", icon: CreditCard },
+          { value: "account", label: "Extrato da conta", icon: Landmark },
+        ] as const
+      ).map(({ value, label, icon: Icon }) => (
+        <button
+          key={value}
+          type="button"
+          role="radio"
+          aria-checked={kind === value}
+          onClick={() => {
+            setKind(value);
+            setError(null);
+          }}
+          className={cn(
+            "inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground",
+            kind === value && "bg-background text-foreground shadow-sm",
+          )}
+        >
+          <Icon className="size-4" aria-hidden /> {label}
+        </button>
+      ))}
+    </div>
+  );
+
+  const cardAndMonth = isAccount ? null : !card ? (
+    <FormAlert variant="info">
+      Para importar fatura, cadastre um cartão primeiro.{" "}
+      <Link href="/cartoes/novo" className="font-medium underline">
+        Novo cartão
+      </Link>
+    </FormAlert>
+  ) : (
     <div className="grid gap-4 sm:grid-cols-2">
       <div className="grid gap-1.5">
         <Label htmlFor="card">Cartão</Label>
@@ -303,10 +379,17 @@ export function ImportWizard({ cards, categories, rules, today }: { cards: Card[
   if (step === "upload") {
     return (
       <div className="grid max-w-2xl gap-5">
+        {kindSwitch}
         {error && <FormAlert>{error}</FormAlert>}
         {cardAndMonth}
+        {isAccount && (
+          <p className="text-sm text-muted-foreground">
+            Só as <strong className="text-foreground">saídas</strong> viram lançamentos (Pix, débito, boletos…). Entradas, aplicações/resgates e
+            pagamentos de fatura ficam de fora.
+          </p>
+        )}
         <div className="grid gap-1.5">
-          <Label htmlFor="file">Arquivo da fatura</Label>
+          <Label htmlFor="file">{isAccount ? "Arquivo do extrato" : "Arquivo da fatura"}</Label>
           <label
             htmlFor="file"
             className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-dashed px-4 py-8 text-center transition-colors hover:bg-muted"
@@ -317,7 +400,9 @@ export function ImportWizard({ cards, categories, rules, today }: { cards: Card[
             ) : (
               <span className="text-sm font-medium">Toque para escolher o PDF, CSV ou OFX</span>
             )}
-            <span className="text-xs text-muted-foreground">Baixe a fatura no app ou site do seu banco. Funciona com qualquer banco.</span>
+            <span className="text-xs text-muted-foreground">
+              {isAccount ? "Baixe o extrato da conta corrente no app ou site do banco." : "Baixe a fatura no app ou site do seu banco. Funciona com qualquer banco."}
+            </span>
           </label>
           <input
             id="file"
@@ -353,9 +438,9 @@ export function ImportWizard({ cards, categories, rules, today }: { cards: Card[
           </div>
         )}
 
-        <Button onClick={readFile} disabled={reading || !file} className="h-10 w-full sm:w-fit">
+        <Button onClick={readFile} disabled={reading || !file || (!isAccount && !card)} className="h-10 w-full sm:w-fit">
           {reading ? <Loader2 className="animate-spin" aria-hidden /> : <FileText aria-hidden />}
-          {reading ? "Lendo a fatura..." : "Ler fatura"}
+          {reading ? "Lendo..." : isAccount ? "Ler extrato" : "Ler fatura"}
         </Button>
       </div>
     );
@@ -374,7 +459,7 @@ export function ImportWizard({ cards, categories, rules, today }: { cards: Card[
           <ArrowLeft aria-hidden /> Outro arquivo
         </Button>
         <p className="text-sm text-muted-foreground">
-          {file?.name} · {source?.toUpperCase()}
+          {isAccount ? "Extrato da conta" : "Fatura do cartão"} · {file?.name} · {source?.toUpperCase()}
           {result?.bank && <> · {result.bank}</>}
         </p>
       </div>
@@ -392,6 +477,14 @@ export function ImportWizard({ cards, categories, rules, today }: { cards: Card[
           <p className="text-xs text-muted-foreground">Soma do que foi lido</p>
           <p className="text-base font-semibold tabular-nums">{formatBRL(allRowsTotal)}</p>
         </div>
+        {isAccount ? (
+          <div className="rounded-xl border p-3">
+            <p className="text-xs text-muted-foreground">Período</p>
+            <p className="text-base font-semibold">
+              {rows.length ? `${formatDateBR(rows[0].date)} a ${formatDateBR(rows[rows.length - 1].date)}` : "—"}
+            </p>
+          </div>
+        ) : (
         <div className={cn("rounded-xl border p-3", statementTotal !== null && (totalMatches ? "border-primary/40 bg-primary/5" : "border-amber-500/40 bg-amber-500/5"))}>
           <p className="text-xs text-muted-foreground">Total informado na fatura</p>
           <p className="text-base font-semibold tabular-nums">{statementTotal !== null ? formatBRL(statementTotal) : "não encontrado"}</p>
@@ -401,6 +494,7 @@ export function ImportWizard({ cards, categories, rules, today }: { cards: Card[
             </p>
           )}
         </div>
+        )}
       </div>
 
       {(result?.warnings.length ?? 0) > 0 && (
@@ -414,7 +508,7 @@ export function ImportWizard({ cards, categories, rules, today }: { cards: Card[
       )}
       {duplicates.size > 0 && (
         <FormAlert variant="info">
-          {duplicates.size} lançamento(s) parecem já estar no Bufunfa (mesmo cartão, valor e data ou parcela). Eles vieram desmarcados.
+          {duplicates.size} lançamento(s) parecem já estar no Bufunfa ({isAccount ? "mesma data e valor, fora do cartão" : "mesmo cartão, valor e data ou parcela"}). Eles vieram desmarcados.
         </FormAlert>
       )}
 
@@ -454,6 +548,9 @@ export function ImportWizard({ cards, categories, rules, today }: { cards: Card[
                       <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium">
                         parcela {r.installmentNumber}/{r.installmentTotal}
                       </span>
+                    )}
+                    {r.uncheckedReason && (
+                      <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">{r.uncheckedReason}</span>
                     )}
                     {dup && <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400">já lançado?</span>}
                     {r.fromRule && (
@@ -501,11 +598,29 @@ export function ImportWizard({ cards, categories, rules, today }: { cards: Card[
                       </NativeSelect>
                     </div>
                   </div>
-                  <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+                    {isAccount ? (
+                      <label className="inline-flex items-center gap-1.5">
+                        Forma:
+                        <select
+                          value={r.paymentMethod}
+                          onChange={(e) => updateRow(r.key, { paymentMethod: e.target.value as PaymentMethod })}
+                          className="h-7 rounded-full border border-input bg-background px-2.5 text-xs outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                          aria-label="Forma de pagamento"
+                        >
+                          {ACCOUNT_METHODS.map((p) => (
+                            <option key={p.value} value={p.value}>
+                              {p.label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    ) : (
                     <label className="inline-flex items-center gap-1.5">
                       <input type="checkbox" checked={r.isRefund} onChange={(e) => updateRow(r.key, { isRefund: e.target.checked })} className="accent-primary" />
                       Estorno / crédito
                     </label>
+                    )}
                     <label className="inline-flex items-center gap-1.5">
                       <input type="checkbox" checked={r.isFee} onChange={(e) => updateRow(r.key, { isFee: e.target.checked })} className="accent-primary" />
                       Taxa / encargo
@@ -552,7 +667,7 @@ export function ImportWizard({ cards, categories, rules, today }: { cards: Card[
             </p>
             <Button onClick={save} disabled={saving || selected.length === 0} className="h-10">
               {saving ? <Loader2 className="animate-spin" aria-hidden /> : <ReceiptText aria-hidden />}
-              {saving ? "Importando..." : `Importar para ${formatMonthBR(refMonth)}`}
+              {saving ? "Importando..." : isAccount ? `Importar ${selected.length} lançamentos` : `Importar para ${formatMonthBR(refMonth)}`}
             </Button>
           </div>
         </div>

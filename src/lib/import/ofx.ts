@@ -1,6 +1,7 @@
 import type { ParseResult } from "./types";
 import { detectBank, parseAmountToken, shouldFlipSigns } from "./text";
 import { finalizeRows, type RawRow } from "./finalize";
+import { finalizeAccountRows } from "./account";
 
 /**
  * OFX (padrão usado por praticamente todos os bancos brasileiros).
@@ -26,7 +27,8 @@ function decodeEntities(s: string): string {
     .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)));
 }
 
-export function parseOfx(content: string): ParseResult {
+/** `mode: "account"`: extrato de conta (só as saídas viram lançamentos). */
+export function parseOfx(content: string, mode: "card" | "account" = "card"): ParseResult {
   const warnings: string[] = [];
   const blocks = content.split(/<STMTTRN>/i).slice(1).map((b) => b.split(/<\/STMTTRN>/i)[0]);
   if (blocks.length === 0) {
@@ -53,6 +55,16 @@ export function parseOfx(content: string): ParseResult {
     const description = memo.length > name.length ? memo : name || memo;
     if (!date || !amount || !description) continue;
     raw.push({ date, description, cents: amount.cents, credit: amount.credit, negative: amount.credit });
+  }
+
+  if (mode === "account") {
+    const items = finalizeAccountRows(
+      raw.map((r) => ({ date: r.date, description: r.description, cents: r.cents, outflow: r.negative })),
+      warnings,
+      null,
+    );
+    if (repeated) warnings.push(`${repeated} transação(ões) repetida(s) no arquivo ignorada(s).`);
+    return { items, warnings, bank: tag(content, "ORG") ?? detectBank(content), statementTotalCents: null, dueDate: null };
   }
 
   // No OFX de cartão, compra costuma vir negativa (débito na conta do cartão).

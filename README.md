@@ -118,6 +118,15 @@ marcados, e a categoria é sugerida pelas regras do usuário e por um dicionári
 Na revisão, itens já lançados (mesmo cartão, valor e data ou parcela) vêm desmarcados e
 as mudanças de nome/categoria viram regras (`merchant_rules`) para as próximas faturas.
 
+### Extrato da conta corrente
+
+Na mesma tela, o modo **Extrato da conta** importa PDF, CSV ou OFX do extrato bancário
+(`src/lib/import/account.ts`). Só as **saídas** viram lançamentos, sem cartão e no mês da
+data de cada um; a forma de pagamento vem da descrição (Pix, débito, boleto, saque, TED/DOC).
+Ficam de fora: entradas (Pix recebido, salário), aplicações/resgates (cofrinhos, poupança,
+CDB), pagamentos de fatura de cartão e linhas de saldo. Pix para o próprio titular vem
+desmarcado, e duplicados são procurados nos lançamentos fora do cartão no mesmo período.
+
 Código em `src/lib/import/`.
 
 ## Estrutura de pastas
