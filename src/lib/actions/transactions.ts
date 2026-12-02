@@ -301,3 +301,17 @@ export async function duplicateTransaction(id: string) {
   revalidateAll();
   redirect(`/lancamentos/${copy.id}?duplicado=1`);
 }
+
+/** Troca só a categoria de um lançamento (usado direto na lista). */
+export async function setTransactionCategory(id: string, categoryId: string | null): Promise<{ error?: string }> {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  if (!z.uuid().safeParse(id).success || (categoryId && !z.uuid().safeParse(categoryId).success)) {
+    return { error: "Categoria inválida." };
+  }
+  const supabase = await createClient();
+  const { error } = await supabase.from("transactions").update({ category_id: categoryId }).eq("id", id);
+  if (error) return { error: "Não foi possível trocar a categoria." };
+  revalidateAll();
+  return {};
+}
