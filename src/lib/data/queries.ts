@@ -51,6 +51,7 @@ export type TransactionFilters = {
   q?: string;
   minCents?: number;
   maxCents?: number;
+  reviewStatus?: "ok" | "nao_reconhecido" | "contestado";
   limit?: number;
 };
 
@@ -80,6 +81,7 @@ export async function getTransactions(filters: TransactionFilters): Promise<Tran
     else if (filters.categoryId) query = query.eq("category_id", filters.categoryId);
     if (filters.minCents != null) query = query.gte("amount_cents", filters.minCents);
     if (filters.maxCents != null) query = query.lte("amount_cents", filters.maxCents);
+    if (filters.reviewStatus) query = query.eq("review_status", filters.reviewStatus);
     if (filters.q) {
       const term = filters.q.replace(/[%,()]/g, " ").trim();
       if (term) query = query.or(`description_original.ilike.%${term}%,display_name.ilike.%${term}%,notes.ilike.%${term}%`);
@@ -161,4 +163,17 @@ export async function getStatementTotals(): Promise<{ card_id: string; reference
     map.set(key, row);
   }
   return [...map.values()];
+}
+
+/** Lançamentos marcados como "não reconheço" ou "contestado", de qualquer mês. */
+export async function getFlaggedTransactions(): Promise<Transaction[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("transactions")
+    .select("*")
+    .neq("review_status", "ok")
+    .order("purchase_date", { ascending: false })
+    .limit(200);
+  if (error) throw error;
+  return data as Transaction[];
 }

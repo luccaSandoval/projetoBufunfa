@@ -11,6 +11,8 @@ export type Category = {
   color: string;
   icon: string;
   is_default: boolean;
+  /** Orçamento mensal em centavos (null = sem orçamento). */
+  monthly_budget_cents: number | null;
 };
 
 export type Card = {

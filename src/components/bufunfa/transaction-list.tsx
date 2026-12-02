@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ShieldAlert } from "lucide-react";
 import { CategoryIcon } from "@/components/bufunfa/category-badge";
 import { formatDateBR } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
@@ -29,6 +30,12 @@ export function TransactionRow({ t, category, source }: { t: Transaction; catego
             )}
             {t.is_fee && <> · taxa</>}
           </p>
+          {t.review_status !== "ok" && (
+            <p className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-800 dark:text-amber-300">
+              <ShieldAlert className="size-3" aria-hidden />
+              {t.review_status === "contestado" ? "Contestado" : "Não reconheço"}
+            </p>
+          )}
         </div>
         <span className={cn("shrink-0 text-sm font-semibold tabular-nums", amount < 0 && "text-primary")}>
           {amount < 0 ? `− ${formatBRL(-amount)}` : formatBRL(amount)}

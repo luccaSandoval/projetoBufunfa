@@ -93,6 +93,10 @@ Mudou uma variável de ambiente? Faça um **Redeploy** em *Deployments* para ela
 - **Faturas**: cada cartão mês a mês (aberta, futuras e anteriores), com datas de fechamento e
   vencimento, conferência com o total informado na fatura importada e detalhe por categoria.
 
+- **Categorias**: cor, ícone e orçamento mensal opcional. Em **Minhas regras** ficam as regras
+  de estabelecimento (renomear e categorizar sozinho), que podem ser aplicadas aos lançamentos antigos.
+- **Situação do lançamento**: "não reconheço" ou "contestada com o banco"; o Resumo avisa até resolver.
+
 As três usam o mesmo mês de referência (o mês da fatura, no crédito) e os mesmos filtros,
 guardados na URL: busca por nome/nota, categoria, cartão ou forma de pagamento e faixa de valor.
 

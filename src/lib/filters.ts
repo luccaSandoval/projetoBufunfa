@@ -9,9 +9,11 @@ export type FilterParams = {
   q?: string;
   min?: string;
   max?: string;
+  /** Situação: "verificar" (não reconheço), "contestado". */
+  situacao?: string;
 };
 
-export const FILTER_KEYS = ["origem", "categoria", "q", "min", "max"] as const;
+export const FILTER_KEYS = ["origem", "categoria", "q", "min", "max", "situacao"] as const;
 
 export function hasActiveFilters(sp: FilterParams): boolean {
   return FILTER_KEYS.some((k) => Boolean(sp[k]));
@@ -31,6 +33,7 @@ export function toQueryFilters(sp: FilterParams) {
     q: sp.q || undefined,
     minCents: sp.min ? (parseBRLToCents(sp.min) ?? undefined) : undefined,
     maxCents: sp.max ? (parseBRLToCents(sp.max) ?? undefined) : undefined,
+    reviewStatus: sp.situacao === "verificar" ? ("nao_reconhecido" as const) : sp.situacao === "contestado" ? ("contestado" as const) : undefined,
   };
 }
 

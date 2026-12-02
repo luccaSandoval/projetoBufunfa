@@ -28,6 +28,7 @@ const baseSchema = z.object({
   is_refund: z.boolean(),
   is_fee: z.boolean(),
   notes: z.string().trim().max(1000, "Nota muito longa.").nullable(),
+  review_status: z.enum(["ok", "nao_reconhecido", "contestado"]),
 });
 
 const createSchema = baseSchema
@@ -60,6 +61,7 @@ function readBase(formData: FormData) {
     is_refund: formBool(formData.get("is_refund")),
     is_fee: formBool(formData.get("is_fee")),
     notes: formText(formData.get("notes")),
+    review_status: String(formData.get("review_status") || "ok"),
   };
 }
 
@@ -209,6 +211,7 @@ export async function updateTransaction(id: string, _prev: ActionState, formData
     is_refund: d.is_refund,
     is_fee: d.is_fee,
     notes: d.notes,
+    review_status: d.review_status,
   };
 
   if (multi) {

@@ -24,9 +24,9 @@ type Props = {
 export function TransactionFilters({ action, sp, cards, categories, hideSource }: Props) {
   const active = hasActiveFilters(sp);
   return (
-    <form action={action} className="mb-4 grid gap-2 rounded-xl border p-3 sm:grid-cols-2 lg:grid-cols-6">
+    <form action={action} className="mb-4 grid gap-2 rounded-xl border p-3 sm:grid-cols-2 lg:grid-cols-4">
       {sp.mes && <input type="hidden" name="mes" value={sp.mes} />}
-      <div className="relative sm:col-span-2 lg:col-span-2">
+      <div className="relative sm:col-span-2">
         <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
         <Input name="q" placeholder="Buscar pelo nome ou nota" defaultValue={sp.q} className="h-10 pl-8" aria-label="Buscar pelo nome" />
       </div>
@@ -58,11 +58,16 @@ export function TransactionFilters({ action, sp, cards, categories, hideSource }
           </optgroup>
         </NativeSelect>
       )}
-      <div className="grid grid-cols-2 gap-2 sm:col-span-2 lg:col-span-1">
+      <NativeSelect name="situacao" defaultValue={sp.situacao ?? ""} aria-label="Situação">
+        <option value="">Qualquer situação</option>
+        <option value="verificar">Não reconheço</option>
+        <option value="contestado">Contestados</option>
+      </NativeSelect>
+      <div className="grid grid-cols-2 gap-2">
         <Input name="min" inputMode="decimal" placeholder="R$ mín." defaultValue={sp.min} className="h-10" aria-label="Valor mínimo" />
         <Input name="max" inputMode="decimal" placeholder="R$ máx." defaultValue={sp.max} className="h-10" aria-label="Valor máximo" />
       </div>
-      <div className="flex gap-2 sm:col-span-2 lg:col-span-1">
+      <div className="flex gap-2">
         <Button type="submit" className="h-10 flex-1">
           Filtrar
         </Button>

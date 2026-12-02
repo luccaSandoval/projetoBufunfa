@@ -27,15 +27,18 @@ export function merchantKey(description: string): string {
 }
 
 export function matchRule(description: string, rules: MerchantRule[]): MerchantRule | null {
-  const key = merchantKey(description);
-  if (!key) return null;
+  // compara com a chave limpa (sem números) e com o texto completo, para regras como "99FOOD"
+  const texts = [merchantKey(description), normalize(description)].filter(Boolean);
+  if (!texts.length) return null;
   // regra mais específica (padrão mais longo) vence
   const sorted = [...rules].sort((a, b) => b.pattern.length - a.pattern.length);
   for (const r of sorted) {
-    const p = r.pattern;
-    if (r.match_type === "exact" && key === p) return r;
-    if (r.match_type === "starts_with" && key.startsWith(p)) return r;
-    if (r.match_type === "contains" && key.includes(p)) return r;
+    const p = normalize(r.pattern);
+    for (const text of texts) {
+      if (r.match_type === "exact" && text === p) return r;
+      if (r.match_type === "starts_with" && text.startsWith(p)) return r;
+      if (r.match_type === "contains" && text.includes(p)) return r;
+    }
   }
   return null;
 }

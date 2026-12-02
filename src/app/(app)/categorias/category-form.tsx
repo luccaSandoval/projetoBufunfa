@@ -20,8 +20,17 @@ export function CategoryForm({ category }: { category?: Category }) {
     <form action={action} className="grid max-w-lg gap-5" noValidate>
       {state?.error && <FormAlert>{state.error}</FormAlert>}
       <FormField name="name" label="Nome" placeholder="Ex.: Pets" defaultValue={v?.name ?? category?.name} errors={fe?.name} required />
-      <ColorPicker name="color" defaultValue={category?.color ?? "#6366f1"} />
-      <IconPicker name="icon" defaultValue={category?.icon ?? "tag"} />
+      <FormField
+        name="monthly_budget"
+        label="Orçamento mensal (opcional)"
+        inputMode="decimal"
+        placeholder="Ex.: 400,00"
+        defaultValue={v?.monthly_budget ?? (category?.monthly_budget_cents ? (category.monthly_budget_cents / 100).toFixed(2).replace(".", ",") : "")}
+        errors={fe?.monthly_budget_cents}
+        hint="Quanto você quer gastar no máximo por mês nessa categoria. O Resumo avisa quando chegar perto."
+      />
+      <ColorPicker name="color" defaultValue={v?.color ?? category?.color ?? "#6366f1"} />
+      <IconPicker name="icon" defaultValue={v?.icon ?? category?.icon ?? "tag"} />
       {fe?.icon && <p className="-mt-3 text-xs text-destructive">{fe.icon[0]}</p>}
       <div className="flex gap-2">
         <SubmitButton pending={pending}>{category ? "Salvar alterações" : "Criar categoria"}</SubmitButton>

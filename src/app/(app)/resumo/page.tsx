@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BadgePercent, FileUp, PartyPopper, PiggyBank, SearchX, TrendingDown, TrendingUp } from "lucide-react";
+import { BadgePercent, FileUp, Gauge, PartyPopper, PiggyBank, SearchX, ShieldAlert, TrendingDown, TrendingUp } from "lucide-react";
 import { PageHeader } from "@/components/bufunfa/page-header";
 import { EmptyState } from "@/components/bufunfa/empty-state";
 import { MonthNav } from "@/components/bufunfa/month-nav";
@@ -8,8 +8,9 @@ import { TransactionFilters } from "@/components/bufunfa/transaction-filters";
 import { sumTransactions } from "@/components/bufunfa/transaction-list";
 import { CategoryBreakdown, byCategory } from "@/components/bufunfa/category-breakdown";
 import { MonthlyChart } from "@/components/bufunfa/monthly-chart";
+import { BudgetProgress, budgetRows } from "@/components/bufunfa/budget-progress";
 import { buttonVariants } from "@/components/ui/button";
-import { getCards, getCategories, getTransactions } from "@/lib/data/queries";
+import { getCards, getCategories, getFlaggedTransactions, getTransactions } from "@/lib/data/queries";
 import { addMonths, formatDateBR, formatMonthBR, formatMonthShortBR, monthInputToISO, monthOf, todayISO } from "@/lib/dates";
 import { buildHref, hasActiveFilters, toQueryFilters, type FilterParams } from "@/lib/filters";
 import { formatBRL } from "@/lib/money";
@@ -35,17 +36,24 @@ export default async function ResumoPage({ searchParams }: { searchParams: Promi
   const month = monthInputToISO(sp.mes ?? "") ?? monthOf(todayISO());
   const firstMonth = addMonths(month, -(HISTORY_MONTHS - 1));
 
-  const [history, cards, categories] = await Promise.all([
+  const filteredView = hasActiveFilters(sp);
+  const [history, cards, categories, flagged, unfilteredMonth] = await Promise.all([
     getTransactions({ fromMonth: firstMonth, toMonth: month, ...toQueryFilters(sp), limit: 20000 }),
     getCards({ includeArchived: true }),
     getCategories(),
+    getFlaggedTransactions(),
+    // Orçamento é sempre do mês inteiro, mesmo com filtros na tela
+    filteredView ? getTransactions({ month }) : null,
   ]);
 
   const current = history.filter((t) => t.reference_month === month);
   const previous = history.filter((t) => t.reference_month === addMonths(month, -1));
   const totals = sumTransactions(current);
   const prevNet = sumTransactions(previous).net;
-  const filtered = hasActiveFilters(sp);
+  const filtered = filteredView;
+  const budgets = budgetRows(unfilteredMonth ?? current, categories);
+  const flaggedCents = flagged.reduce((s, t) => s + (t.is_refund ? 0 : t.amount_cents), 0);
+  const notRecognized = flagged.filter((t) => t.review_status === "nao_reconhecido").length;
   const spWithMonth = { ...sp, mes: month.slice(0, 7) };
   const cardsById = new Map(cards.map((c) => [c.id, c]));
 
@@ -67,11 +75,37 @@ export default async function ResumoPage({ searchParams }: { searchParams: Promi
   const header = <PageHeader title="Sua bufunfa foi pra onde?" description="O raio-x do mês: tudo o que caiu nas faturas e nos outros pagamentos." />;
   const nav = <MonthNav month={month} hrefFor={(mes) => buildHref("/resumo", sp, { mes: mes === "todos" ? undefined : mes })} />;
   const filters = <TransactionFilters action="/resumo" sp={spWithMonth} cards={cards} categories={categories} />;
+  const flaggedAlert =
+    flagged.length > 0 ? (
+      <Link
+        href={buildHref("/lancamentos", { mes: "todos" }, { situacao: notRecognized ? "verificar" : "contestado" })}
+        className="mb-4 flex items-center gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm transition-colors hover:bg-amber-500/15"
+      >
+        <ShieldAlert className="size-5 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden />
+        <span className="flex-1">
+          {notRecognized > 0 && (
+            <>
+              <strong>
+                {notRecognized} {notRecognized === 1 ? "compra" : "compras"} que você não reconhece
+              </strong>
+              {flagged.length > notRecognized && <> e {flagged.length - notRecognized} contestada(s)</>}
+            </>
+          )}
+          {notRecognized === 0 && (
+            <strong>
+              {flagged.length} {flagged.length === 1 ? "compra contestada" : "compras contestadas"}
+            </strong>
+          )}{" "}
+          somando {formatBRL(flaggedCents)}. Toque para ver e resolver.
+        </span>
+      </Link>
+    ) : null;
 
   if (current.length === 0) {
     return (
       <>
         {header}
+        {flaggedAlert}
         {nav}
         {filters}
         {filtered ? (
@@ -95,6 +129,7 @@ export default async function ResumoPage({ searchParams }: { searchParams: Promi
   return (
     <>
       {header}
+      {flaggedAlert}
       {nav}
       {filters}
 
@@ -131,6 +166,27 @@ export default async function ResumoPage({ searchParams }: { searchParams: Promi
         </section>
 
         <div className="grid content-start gap-6">
+          <section className="rounded-xl border p-4">
+            <h2 className="mb-1 flex items-center gap-2 text-sm font-semibold">
+              <Gauge className="size-4" aria-hidden /> Orçamentos do mês
+            </h2>
+            {budgets.length > 0 ? (
+              <>
+                {filtered && <p className="mb-2 text-xs text-muted-foreground">Considera o mês inteiro, sem os filtros.</p>}
+                <div className="mt-3">
+                  <BudgetProgress rows={budgets} hrefFor={(id) => buildHref("/lancamentos", { mes: month.slice(0, 7) }, { categoria: id })} />
+                </div>
+              </>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                Defina quanto quer gastar por mês em cada categoria e acompanhe aqui.{" "}
+                <Link href="/categorias" className="text-primary hover:underline">
+                  Definir orçamentos
+                </Link>
+              </p>
+            )}
+          </section>
+
           <section className="rounded-xl border p-4">
             <h2 className="mb-1 text-sm font-semibold">Total nos últimos {HISTORY_MONTHS} meses</h2>
             <p className="mb-3 text-xs text-muted-foreground">{filtered ? "Com os filtros aplicados." : "Por mês da fatura."}</p>

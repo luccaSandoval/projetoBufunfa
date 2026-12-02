@@ -13,6 +13,7 @@ import type { Card, Category, InstallmentScope, PaymentMethod, Transaction } fro
 import { FormField } from "@/components/bufunfa/form-field";
 import { FormAlert } from "@/components/bufunfa/form-alert";
 import { SelectField } from "@/components/bufunfa/select-field";
+import { NativeSelect } from "@/components/bufunfa/native-select";
 import { SubmitButton } from "@/components/bufunfa/submit-button";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -308,6 +309,21 @@ export function TransactionForm({ cards, categories, transaction: tx }: Props) {
             : "Calculado pela data da compra. Pode ajustar se precisar."}
         </p>
       </div>
+
+      {tx && (
+        <div className="grid gap-1.5">
+          <Label htmlFor="review_status">Situação</Label>
+          <NativeSelect id="review_status" name="review_status" defaultValue={v?.review_status ?? tx.review_status}>
+            <option value="ok">Tudo certo</option>
+            <option value="nao_reconhecido">Não reconheço essa compra</option>
+            <option value="contestado">Contestada com o banco</option>
+          </NativeSelect>
+          <p className="text-xs text-muted-foreground">
+            Compras que você não reconhece aparecem em destaque no Resumo até você resolver.
+            {isGroupItem && " Vale para as parcelas escolhidas acima."}
+          </p>
+        </div>
+      )}
 
       <details className="group rounded-xl border p-4 [&_summary]:cursor-pointer" open={Boolean(tx?.display_name || tx?.notes || tx?.is_fee)}>
         <summary className="text-sm font-medium">Mais opções</summary>
