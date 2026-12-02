@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { ServiceWorkerRegister } from "@/components/bufunfa/service-worker-register";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
@@ -19,6 +20,10 @@ export const metadata: Metadata = {
     template: "%s · Bufunfa",
   },
   description: "Controle a fatura do cartão sem drama. Sua bufunfa sob controle.",
+  applicationName: "Bufunfa",
+  // iPhone: abre em tela cheia quando adicionado à tela de início
+  appleWebApp: { capable: true, title: "Bufunfa", statusBarStyle: "default" },
+  formatDetection: { telephone: false },
 };
 
 export const viewport: Viewport = {
@@ -36,6 +41,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-full flex flex-col bg-background text-foreground">
         {children}
         <Toaster richColors position="top-center" />
+        <ServiceWorkerRegister />
       </body>
     </html>
   );

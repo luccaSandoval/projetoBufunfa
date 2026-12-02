@@ -129,6 +129,17 @@ desmarcado, e duplicados são procurados nos lançamentos fora do cartão no mes
 
 Código em `src/lib/import/`.
 
+## App instalável (PWA)
+
+O Bufunfa pode ser instalado na tela inicial do celular ou no computador (no Chrome/Edge do
+Android: menu → **Instalar app**; no iPhone: Safari → Compartilhar → **Adicionar à Tela de Início**).
+
+- `src/app/manifest.ts`: nome, cores, ícones (`public/icons/`) e atalhos do app.
+- `public/sw.js`: service worker. Guarda em cache só arquivos estáticos (JS/CSS, ícones);
+  páginas e dados financeiros sempre vêm do servidor. Sem internet, mostra `public/offline.html`.
+- O service worker só é registrado no build de produção (`npm run build` e `npm run start`),
+  para não atrapalhar o `npm run dev`. Ao mudar o `sw.js`, troque a `VERSION` para limpar o cache antigo.
+
 ## Estrutura de pastas
 
 ```

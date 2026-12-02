@@ -1,0 +1,30 @@
+import type { MetadataRoute } from "next";
+
+/** Manifesto do PWA: permite instalar o Bufunfa na tela inicial do celular ou no computador. */
+export default function manifest(): MetadataRoute.Manifest {
+  return {
+    id: "/",
+    name: "Bufunfa",
+    short_name: "Bufunfa",
+    description: "Controle a fatura do cartão sem drama. Sua bufunfa sob controle.",
+    lang: "pt-BR",
+    start_url: "/resumo",
+    scope: "/",
+    display: "standalone",
+    orientation: "portrait",
+    background_color: "#ffffff",
+    theme_color: "#059669",
+    categories: ["finance"],
+    icons: [
+      { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "/icons/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+    ],
+    // Atalhos ao segurar o ícone do app
+    shortcuts: [
+      { name: "Novo lançamento", url: "/lancamentos/novo", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
+      { name: "Importar fatura", url: "/importar", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
+      { name: "Lançamentos", url: "/lancamentos", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
+    ],
+  };
+}
