@@ -1,19 +1,40 @@
 import type { Metadata } from "next";
-import { Tags } from "lucide-react";
+import Link from "next/link";
+import { ChevronRight, Plus, Tags } from "lucide-react";
 import { PageHeader } from "@/components/bufunfa/page-header";
 import { EmptyState } from "@/components/bufunfa/empty-state";
+import { CategoryIcon } from "@/components/bufunfa/category-badge";
+import { buttonVariants } from "@/components/ui/button";
+import { getCategories } from "@/lib/data/queries";
 
 export const metadata: Metadata = { title: "Categorias" };
 
-export default function CategoriasPage() {
+export default async function CategoriasPage() {
+  const categories = await getCategories();
+  const newButton = (
+    <Link href="/categorias/nova" className={buttonVariants()}>
+      <Plus aria-hidden /> Nova categoria
+    </Link>
+  );
+
   return (
     <>
-      <PageHeader title="Categorias" description="Organize seus gastos do seu jeito." />
-      <EmptyState
-        icon={Tags}
-        title="Em construção"
-        description="As categorias padrão chegam junto com o banco de dados."
-      />
+      <PageHeader title="Categorias" description="Organize seus gastos do seu jeito: cor, ícone e nome." actions={newButton} />
+      {categories.length === 0 ? (
+        <EmptyState icon={Tags} title="Nenhuma categoria" description="Crie categorias para organizar seus gastos." action={newButton} />
+      ) : (
+        <ul className="grid gap-2 sm:grid-cols-2">
+          {categories.map((c) => (
+            <li key={c.id}>
+              <Link href={`/categorias/${c.id}`} className="flex items-center gap-3 rounded-xl border p-3 transition-colors hover:bg-muted">
+                <CategoryIcon color={c.color} icon={c.icon} />
+                <span className="flex-1 font-medium">{c.name}</span>
+                <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
     </>
   );
 }

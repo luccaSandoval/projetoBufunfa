@@ -1,0 +1,45 @@
+"use client";
+
+import { useState } from "react";
+import { Trash2 } from "lucide-react";
+import { deleteTransaction } from "@/lib/actions/transactions";
+import type { InstallmentScope } from "@/lib/types";
+import { Button } from "@/components/ui/button";
+import { NativeSelect } from "@/components/bufunfa/native-select";
+
+type Props = { id: string; installment: { number: number; total: number } | null };
+
+export function DeleteTransaction({ id, installment }: Props) {
+  const [scope, setScope] = useState<InstallmentScope>("one");
+
+  const confirmText = !installment
+    ? "Excluir este lançamento?"
+    : scope === "all"
+      ? `Excluir TODAS as ${installment.total} parcelas desta compra?`
+      : scope === "following"
+        ? `Excluir a parcela ${installment.number} e as próximas?`
+        : `Excluir só a parcela ${installment.number}/${installment.total}?`;
+
+  return (
+    <form
+      action={deleteTransaction.bind(null, id)}
+      onSubmit={(e) => {
+        if (!confirm(`${confirmText} Essa ação não pode ser desfeita.`)) e.preventDefault();
+      }}
+      className="grid gap-2 sm:grid-cols-[1fr_auto]"
+    >
+      {installment ? (
+        <NativeSelect name="scope" value={scope} onChange={(e) => setScope(e.target.value as InstallmentScope)} aria-label="Quais parcelas excluir">
+          <option value="one">Só esta parcela ({installment.number}/{installment.total})</option>
+          <option value="following">Esta e as próximas</option>
+          <option value="all">Todas as parcelas</option>
+        </NativeSelect>
+      ) : (
+        <input type="hidden" name="scope" value="one" />
+      )}
+      <Button type="submit" variant="destructive" className={installment ? "h-10" : "h-10 w-full justify-start sm:col-span-2"}>
+        <Trash2 aria-hidden /> Excluir
+      </Button>
+    </form>
+  );
+}
