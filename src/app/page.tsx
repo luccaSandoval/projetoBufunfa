@@ -15,7 +15,7 @@ export default function Home() {
     <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 py-6">
       <header className="flex items-center justify-between">
         <Logo href="/" />
-        <Link href="/resumo" className={buttonVariants({ variant: "ghost" })}>
+        <Link href="/login" className={buttonVariants({ variant: "ghost" })}>
           Entrar
         </Link>
       </header>
@@ -27,7 +27,7 @@ export default function Home() {
         <p className="mt-4 max-w-md text-muted-foreground">
           Suba a fatura do cartão e descubra, sem planilha e sem drama, pra onde foi seu dinheiro.
         </p>
-        <Link href="/resumo" className={buttonVariants({ size: "lg", className: "mt-8 px-5" })}>
+        <Link href="/cadastro" className={buttonVariants({ size: "lg", className: "mt-8 px-5" })}>
           Começar agora
         </Link>
       </section>
