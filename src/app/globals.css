@@ -140,3 +140,47 @@
     overflow-x: clip;
   }
 }
+/* Camada de carregamento entre telas: só aparece se demorar um pouquinho (sem piscar) */
+@keyframes nav-overlay-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.nav-overlay {
+  animation: nav-overlay-in 0.2s ease-out 0.15s both;
+}
+
+/* Carregando com o mascote: o mascote pula, a sombra acompanha (src/components/bufunfa/mascot-loader.tsx) */
+@keyframes mascot-bounce {
+  0%, 100% { transform: translateY(0) rotate(-4deg); }
+  50% { transform: translateY(-16px) rotate(4deg); }
+}
+@keyframes mascot-shadow {
+  0%, 100% { transform: scaleX(1); opacity: 0.9; }
+  50% { transform: scaleX(0.7); opacity: 0.45; }
+}
+@keyframes mascot-dot {
+  0%, 80%, 100% { opacity: 0.2; }
+  40% { opacity: 1; }
+}
+.mascot-bounce {
+  animation: mascot-bounce 0.9s ease-in-out infinite;
+  transform-origin: 50% 100%;
+}
+.mascot-shadow {
+  animation: mascot-shadow 0.9s ease-in-out infinite;
+}
+.mascot-dots > span {
+  animation: mascot-dot 1.2s ease-in-out infinite;
+}
+.mascot-dots > span:nth-child(2) { animation-delay: 0.2s; }
+.mascot-dots > span:nth-child(3) { animation-delay: 0.4s; }
+@keyframes mascot-breathe {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.6; transform: scale(0.97); }
+}
+/* Com "reduzir movimento" ligado: sem pulo, só um respiro suave */
+@media (prefers-reduced-motion: reduce) {
+  .mascot-bounce { animation: mascot-breathe 1.8s ease-in-out infinite; }
+  .mascot-shadow { animation: none; }
+  .mascot-dots > span { animation-duration: 2.4s; }
+}

@@ -1,6 +1,8 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { Logo } from "@/components/bufunfa/logo";
 import { BottomNav, SidebarNav } from "@/components/bufunfa/app-nav";
+import { NavigationOverlay } from "@/components/bufunfa/navigation-overlay";
 import { UserMenu } from "@/components/bufunfa/user-menu";
 import { createClient, getCurrentUser } from "@/lib/supabase/server";
 
@@ -32,6 +34,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </div>
 
       <BottomNav />
+      {/* mascote por cima da página enquanto a próxima tela carrega */}
+      <Suspense fallback={null}>
+        <NavigationOverlay />
+      </Suspense>
     </div>
   );
 }

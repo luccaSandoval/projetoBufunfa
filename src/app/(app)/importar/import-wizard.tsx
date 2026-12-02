@@ -17,6 +17,7 @@ import {
   TriangleAlert,
   X,
 } from "lucide-react";
+import { MascotLoader } from "@/components/bufunfa/mascot-loader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -495,6 +496,7 @@ export function ImportWizard({ cards, categories, rules, today }: { cards: Card[
           {reading ? <Loader2 className="animate-spin" aria-hidden /> : <FileText aria-hidden />}
           {reading ? "Lendo..." : isAccount ? "Ler extrato" : "Ler fatura"}
         </Button>
+        {reading && <MascotLoader variant="inline" label={isAccount ? "Lendo o extrato" : "Lendo a fatura"} />}
       </div>
     );
   }
