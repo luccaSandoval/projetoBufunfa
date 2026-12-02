@@ -75,7 +75,8 @@ export const SORT_TOGGLES = [
 export function toQueryFilters(sp: FilterParams) {
   return {
     source: sp.origem || undefined,
-    categoryId: sp.categoria || undefined,
+    // "a,b,none": várias categorias (none = sem categoria)
+    categoryIds: sp.categoria ? sp.categoria.split(",").filter(Boolean) : undefined,
     q: sp.q || undefined,
     minCents: sp.min ? (parseBRLToCents(sp.min) ?? undefined) : undefined,
     maxCents: sp.max ? (parseBRLToCents(sp.max) ?? undefined) : undefined,

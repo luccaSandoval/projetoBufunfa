@@ -52,6 +52,8 @@ export function TransactionFilters({ action, sp, cards, categories, hideSource, 
         defaultValue={sp.categoria ?? ""}
         aria-label="Categoria"
         searchable
+        multiple
+        countLabel={(n) => `${n} categorias`}
         options={[
           { value: "", label: "Todas as categorias", icon: Layers, muted: true },
           { value: "none", label: "Sem categoria", icon: Tag },

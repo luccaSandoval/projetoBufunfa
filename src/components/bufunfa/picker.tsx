@@ -51,6 +51,13 @@ type Props = {
   className?: string;
   /** Botão de criar no rodapé (só onde faz sentido, ex.: categorias). */
   create?: CreateConfig;
+  /**
+   * Várias escolhas ao mesmo tempo: o valor vira a lista separada por vírgula ("a,b") e a lista fica
+   * aberta enquanto a pessoa marca. A opção de valor "" (ex.: "Todas") limpa a seleção.
+   */
+  multiple?: boolean;
+  /** Texto do botão com várias marcadas, ex.: (3) => "3 categorias". */
+  countLabel?: (count: number) => string;
 };
 
 /**
@@ -74,8 +81,10 @@ export function Picker({
   size = "default",
   className,
   create,
+  multiple,
+  countLabel = (n) => `${n} selecionadas`,
 }: Props) {
-  const [inner, setInner] = useState(defaultValue ?? options[0]?.value ?? "");
+  const [inner, setInner] = useState(defaultValue ?? (multiple ? "" : (options[0]?.value ?? "")));
   const value = controlled ?? inner;
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -90,7 +99,17 @@ export function Picker({
   const listRef = useRef<HTMLUListElement>(null);
 
   const all = [...options, ...created.filter((c) => !options.some((o) => o.value === c.value))];
-  const selected = all.find((o) => o.value === value);
+  const picked = multiple ? value.split(",").filter(Boolean) : [value];
+  const isOn = (v: string) => (multiple ? (v ? picked.includes(v) : picked.length === 0) : v === value);
+  const pickedOptions = multiple ? all.filter((o) => o.value && picked.includes(o.value)) : [];
+  // com várias marcadas, o botão mostra a primeira e "+N"
+  const selected = multiple ? (pickedOptions[0] ?? all.find((o) => o.value === "")) : all.find((o) => o.value === value);
+  const triggerLabel =
+    multiple && pickedOptions.length > 1
+      ? pickedOptions.length > 2
+        ? countLabel(pickedOptions.length)
+        : pickedOptions.map((o) => o.label).join(", ")
+      : selected?.label;
   const showSearch = searchable ?? all.length > 7;
   const q = normalize(query);
   const filtered = q ? all.filter((o) => normalize(o.label).includes(q)) : all;
@@ -107,8 +126,18 @@ export function Picker({
   }
 
   function choose(next: string) {
+    if (multiple) return toggle(next);
     setOpen(false);
     reset();
+    if (controlled === undefined) setInner(next);
+    if (next !== value) onValueChange?.(next);
+  }
+
+  /** Modo várias escolhas: marca/desmarca sem fechar; "" limpa tudo. Mantém a ordem da lista. */
+  function toggle(v: string) {
+    const set = new Set(v ? (picked.includes(v) ? picked.filter((p) => p !== v) : [...picked, v]) : []);
+    const next = all.filter((o) => o.value && set.has(o.value)).map((o) => o.value).join(",");
+    if (!v) setOpen(false);
     if (controlled === undefined) setInner(next);
     if (next !== value) onValueChange?.(next);
   }
@@ -158,7 +187,7 @@ export function Picker({
         <Popover.Trigger
           id={id}
           disabled={disabled || busy}
-          aria-label={ariaLabel ? `${ariaLabel}: ${selected?.label ?? placeholder}` : undefined}
+          aria-label={ariaLabel ? `${ariaLabel}: ${multiple && pickedOptions.length > 1 ? pickedOptions.map((o) => o.label).join(", ") : (triggerLabel ?? placeholder)}` : undefined}
           aria-invalid={invalid || undefined}
           style={pillStyle}
           className={cn(
@@ -178,7 +207,7 @@ export function Picker({
         >
           {!isPill && selected && <OptionIcon option={selected} small />}
           <span className={cn("min-w-0 flex-1 truncate", (!selected || selected.muted) && !isPill && "text-muted-foreground")}>
-            {selected?.label ?? placeholder}
+            {triggerLabel ?? placeholder}
           </span>
           {busy ? (
             <LoaderCircle className="size-3.5 shrink-0 animate-spin text-muted-foreground" aria-hidden />
@@ -278,7 +307,7 @@ export function Picker({
                     </div>
                   )}
 
-                  <ul ref={listRef} onKeyDown={onListKeys} className="min-h-0 flex-1 overflow-y-auto p-1.5" role="listbox" aria-label={ariaLabel ?? "Opções"}>
+                  <ul ref={listRef} onKeyDown={onListKeys} className="min-h-0 flex-1 overflow-y-auto p-1.5" role="listbox" aria-label={ariaLabel ?? "Opções"} aria-multiselectable={multiple || undefined}>
                     {filtered.map((o, i) => (
                       <li key={o.value} role="none">
                         {o.group && o.group !== filtered[i - 1]?.group && (
@@ -287,18 +316,30 @@ export function Picker({
                         <button
                           type="button"
                           role="option"
-                          aria-selected={o.value === value}
+                          aria-selected={isOn(o.value)}
                           data-option
                           onClick={() => choose(o.value)}
                           className={cn(
                             "flex w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left text-sm transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none",
-                            o.value === value && "bg-muted font-medium",
+                            isOn(o.value) && "bg-muted font-medium",
                             o.muted && "text-muted-foreground",
                           )}
                         >
                           <OptionIcon option={o} />
                           <span className="min-w-0 flex-1 truncate">{o.label}</span>
-                          {o.value === value && <Check className="size-4 shrink-0 text-primary" aria-hidden />}
+                          {multiple && o.value ? (
+                            <span
+                              aria-hidden
+                              className={cn(
+                                "flex size-4 shrink-0 items-center justify-center rounded-[5px] border",
+                                isOn(o.value) ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/40",
+                              )}
+                            >
+                              {isOn(o.value) && <Check className="size-3" strokeWidth={3} />}
+                            </span>
+                          ) : (
+                            isOn(o.value) && <Check className="size-4 shrink-0 text-primary" aria-hidden />
+                          )}
                         </button>
                       </li>
                     ))}

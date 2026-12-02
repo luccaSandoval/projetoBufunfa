@@ -50,13 +50,16 @@ export type TransactionFilters = {
   toDate?: string;
   /** "card:<id>" ou um método de pagamento. */
   source?: string;
-  categoryId?: string;
+  /** Uma ou mais categorias; "none" = sem categoria. */
+  categoryIds?: string[];
   q?: string;
   minCents?: number;
   maxCents?: number;
   reviewStatus?: "ok" | "nao_reconhecido" | "contestado";
   limit?: number;
 };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** O Supabase devolve no máximo 1000 linhas por pedido; buscamos em páginas. */
 const PAGE = 1000;
@@ -82,8 +85,14 @@ export async function getTransactions(filters: TransactionFilters): Promise<Tran
     if (filters.toDate) query = query.lte("purchase_date", filters.toDate);
     if (filters.source?.startsWith("card:")) query = query.eq("card_id", filters.source.slice(5));
     else if (filters.source) query = query.eq("payment_method", filters.source as PaymentMethod);
-    if (filters.categoryId === "none") query = query.is("category_id", null);
-    else if (filters.categoryId) query = query.eq("category_id", filters.categoryId);
+    if (filters.categoryIds?.length) {
+      const withoutCategory = filters.categoryIds.includes("none");
+      // só ids válidos entram no filtro (o valor vem da URL)
+      const ids = filters.categoryIds.filter((id) => UUID.test(id));
+      if (withoutCategory && ids.length) query = query.or(`category_id.is.null,category_id.in.(${ids.join(",")})`);
+      else if (withoutCategory) query = query.is("category_id", null);
+      else query = query.in("category_id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
+    }
     if (filters.minCents != null) query = query.gte("amount_cents", filters.minCents);
     if (filters.maxCents != null) query = query.lte("amount_cents", filters.maxCents);
     if (filters.reviewStatus) query = query.eq("review_status", filters.reviewStatus);
