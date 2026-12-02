@@ -84,6 +84,26 @@ O deploy é automático a cada `git push` na branch `main`.
 
 Mudou uma variável de ambiente? Faça um **Redeploy** em *Deployments* para ela valer.
 
+## Importação de faturas
+
+Tudo roda no navegador; o arquivo nunca é enviado ao servidor.
+
+- **PDF** (com ou sem senha): o texto é extraído com pdfjs-dist e lido por regras genéricas
+  ("DATA  DESCRIÇÃO  VALOR"), que funcionam em faturas de uma ou duas colunas, datas
+  `12/11`, `12/11/2026` ou `12 NOV`, valores `1.234,56`, `-45,90`, `45,90 C` e
+  lançamentos quebrados em duas linhas. PDF escaneado (imagem) não tem texto: use CSV/OFX.
+- **CSV**: as colunas de data, descrição, valor e parcela são achadas pelo cabeçalho
+  (ou pelo conteúdo, quando não há cabeçalho). Separador e codificação são detectados.
+- **OFX**: versões SGML e XML.
+
+Em todos os formatos: parcela `03/10` é separada da descrição, pagamentos da fatura
+anterior e linhas de total são ignorados, estornos e taxas (IOF, anuidade, juros...) são
+marcados, e a categoria é sugerida pelas regras do usuário e por um dicionário de lojas.
+Na revisão, itens já lançados (mesmo cartão, valor e data ou parcela) vêm desmarcados e
+as mudanças de nome/categoria viram regras (`merchant_rules`) para as próximas faturas.
+
+Código em `src/lib/import/`.
+
 ## Estrutura de pastas
 
 ```

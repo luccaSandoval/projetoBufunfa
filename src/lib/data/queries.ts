@@ -1,6 +1,7 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import type { Card, Category, PaymentMethod, Transaction } from "@/lib/types";
+import type { MerchantRule } from "@/lib/import/categorize";
 
 /** Todas as consultas usam o cliente do usuário logado: o RLS filtra por dono. */
 
@@ -85,4 +86,15 @@ export async function getTransactionMonths(): Promise<string[]> {
     .limit(5000);
   if (error) throw error;
   return [...new Set((data as { reference_month: string }[]).map((r) => r.reference_month))];
+}
+
+/** Regras de estabelecimento (renomear / categoria aprendida). */
+export async function getMerchantRules(): Promise<MerchantRule[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("merchant_rules")
+    .select("id, pattern, match_type, display_name, category_id")
+    .order("pattern");
+  if (error) throw error;
+  return data as MerchantRule[];
 }

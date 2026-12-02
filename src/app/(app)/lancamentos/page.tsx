@@ -26,11 +26,12 @@ type SearchParams = {
   max?: string;
   salvo?: string;
   excluido?: string;
+  importado?: string;
 };
 
 function buildQuery(base: SearchParams, patch: Partial<SearchParams>) {
   const params = new URLSearchParams();
-  const merged = { ...base, ...patch, salvo: undefined, excluido: undefined };
+  const merged = { ...base, ...patch, salvo: undefined, excluido: undefined, importado: undefined };
   for (const [k, v] of Object.entries(merged)) if (v) params.set(k, v);
   const s = params.toString();
   return s ? `/lancamentos?${s}` : "/lancamentos";
@@ -116,6 +117,11 @@ export default async function LancamentosPage({ searchParams }: { searchParams: 
           <FormAlert variant="success">
             {Number(sp.salvo) > 1 ? `Compra parcelada salva: ${sp.salvo} parcelas lançadas.` : "Lançamento salvo. Bufunfa sob controle!"}
           </FormAlert>
+        </div>
+      )}
+      {sp.importado && (
+        <div className="mb-4">
+          <FormAlert variant="success">Fatura importada: {sp.importado} lançamento(s) salvos. Bufunfa sob controle!</FormAlert>
         </div>
       )}
       {sp.excluido && (
