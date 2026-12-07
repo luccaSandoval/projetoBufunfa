@@ -10,8 +10,8 @@ import { CategoryBreakdown, byCategory } from "@/components/bufunfa/category-bre
 import { MonthlyChart } from "@/components/bufunfa/monthly-chart";
 import { BudgetProgress, budgetRows } from "@/components/bufunfa/budget-progress";
 import { buttonVariants } from "@/components/ui/button";
-import { getCards, getCategories, getFlaggedTransactions, getTransactions } from "@/lib/data/queries";
-import { addMonths, formatDateBR, formatMonthBR, formatMonthShortBR, monthInputToISO, monthOf, todayISO } from "@/lib/dates";
+import { getCards, getCategories, getDisplayName, getFlaggedTransactions, getTransactions } from "@/lib/data/queries";
+import { addMonths, formatDateBR, greetingBR, formatMonthBR, formatMonthShortBR, monthInputToISO, monthOf, todayISO } from "@/lib/dates";
 import { buildHref, hasActiveFilters, toQueryFilters, type FilterParams } from "@/lib/filters";
 import { formatBRL } from "@/lib/money";
 import { paymentMethodInfo } from "@/lib/payment-methods";
@@ -45,14 +45,17 @@ export default async function ResumoPage({ searchParams }: { searchParams: Promi
   const fromMonth = [firstChartMonth, addMonths(month, -1)].sort()[0];
 
   const filteredView = hasActiveFilters(sp);
-  const [history, cards, categories, flagged, unfilteredMonth] = await Promise.all([
+  const [history, cards, categories, flagged, unfilteredMonth, displayName] = await Promise.all([
     getTransactions({ fromMonth, toMonth: lastChartMonth, ...toQueryFilters(sp), limit: 20000 }),
     getCards({ includeArchived: true }),
     getCategories(),
     getFlaggedTransactions(),
     // Orçamento é sempre do mês inteiro, mesmo com filtros na tela
     filteredView ? getTransactions({ month }) : null,
+    getDisplayName(),
   ]);
+  const firstName = displayName?.split(/\s+/)[0];
+  const greeting = firstName ? `${greetingBR()}, ${firstName}!` : `${greetingBR()}!`;
 
   const current = history.filter((t) => t.reference_month === month);
   const previous = history.filter((t) => t.reference_month === addMonths(month, -1));
@@ -89,6 +92,7 @@ export default async function ResumoPage({ searchParams }: { searchParams: Promi
 
   const header = (
     <PageHeader
+      eyebrow={greeting}
       title="Sua bufunfa foi pra onde?"
       description="O raio-x do mês: tudo o que caiu nas faturas e nos outros pagamentos."
       actions={

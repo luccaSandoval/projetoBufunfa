@@ -32,6 +32,16 @@ export function todayISO(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
 }
 
+/** "Bom dia" / "Boa tarde" / "Boa noite", pela hora de São Paulo. */
+export function greetingBR(): string {
+  const hour = Number(
+    new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", hour: "numeric", hourCycle: "h23" }).format(new Date()),
+  );
+  if (hour >= 5 && hour < 12) return "Bom dia";
+  if (hour >= 12 && hour < 18) return "Boa tarde";
+  return "Boa noite";
+}
+
 /** "2026-12-15" → "2026-12-01" */
 export function monthOf(dateISO: string): string {
   const { y, m } = parts(dateISO);

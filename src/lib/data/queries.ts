@@ -1,9 +1,19 @@
 import "server-only";
-import { createClient } from "@/lib/supabase/server";
+import { cache } from "react";
+import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import type { Card, Category, PaymentMethod, Transaction } from "@/lib/types";
 import type { MerchantRule } from "@/lib/import/categorize";
 
 /** Todas as consultas usam o cliente do usuário logado: o RLS filtra por dono. */
+
+/** Nome de exibição do usuário logado (uma consulta só por requisição). */
+export const getDisplayName = cache(async (): Promise<string | null> => {
+  const user = await getCurrentUser();
+  if (!user) return null;
+  const supabase = await createClient();
+  const { data } = await supabase.from("profiles").select("display_name").eq("id", user.id).maybeSingle();
+  return data?.display_name?.trim() || null;
+});
 
 export async function getCategories(): Promise<Category[]> {
   const supabase = await createClient();

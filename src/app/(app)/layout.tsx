@@ -4,16 +4,15 @@ import { Logo } from "@/components/bufunfa/logo";
 import { BottomNav, SidebarNav } from "@/components/bufunfa/app-nav";
 import { NavigationOverlay } from "@/components/bufunfa/navigation-overlay";
 import { UserMenu } from "@/components/bufunfa/user-menu";
-import { createClient, getCurrentUser } from "@/lib/supabase/server";
+import { getDisplayName } from "@/lib/data/queries";
+import { getCurrentUser } from "@/lib/supabase/server";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   // O proxy já redireciona; esta checagem garante a proteção no servidor.
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const supabase = await createClient();
-  const { data: profile } = await supabase.from("profiles").select("display_name").eq("id", user.id).maybeSingle();
-  const name = profile?.display_name ?? null;
+  const name = await getDisplayName();
 
   return (
     <div className="flex min-h-dvh">
