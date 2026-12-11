@@ -126,7 +126,7 @@ export default async function ResumoPage({ searchParams }: { searchParams: Promi
       options={pickerMonths.map((m) => ({ label: formatMonthBR(m).split(" ")[0], href: monthHref(m), current: m === month, year: m.slice(0, 4) }))}
     />
   );
-  const filters = <TransactionFilters action="/resumo" sp={spWithMonth} cards={cards} categories={categories} compact leading={nav} />;
+  const filters = <TransactionFilters action="/resumo" sp={spWithMonth} cards={cards} categories={categories} leading={nav} />;
   const flaggedAlert =
     flagged.length > 0 ? (
       <Link

@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { CalendarDays, CircleDot, Copy, Layers, Search, ShieldAlert, ShieldQuestion, SlidersHorizontal, Tag, Wallet, X } from "lucide-react";
+import { CircleDot, Copy, Layers, Search, ShieldAlert, ShieldQuestion, SlidersHorizontal, Tag, X } from "lucide-react";
 import { categoryOptions } from "@/components/bufunfa/category-picker";
 import { DateRangePicker, describe } from "@/components/bufunfa/date-range-picker";
 import { Picker } from "@/components/bufunfa/picker";
@@ -32,20 +32,20 @@ type Props = {
    */
   dateFilter?: boolean;
   /**
-   * Versão enxuta (Resumo): uma linha com `leading` (ex.: o mês) e um botão "Filtros".
-   * A busca vai para dentro do painel e os filtros ativos aparecem como etiquetas removíveis.
+   * O que vai na linha ao lado do botão "Filtros" (ex.: o mês, no Resumo). Com isso, a busca
+   * vai para dentro do painel; sem isso, a própria busca ocupa a linha.
    */
-  compact?: boolean;
   leading?: React.ReactNode;
 };
 
 const SITUATIONS: Record<string, string> = { verificar: "Não reconheço", contestado: "Contestados", duplicados: "Possíveis duplicados" };
 
 /**
- * Busca grande + fileira de chips. "Filtros" (e cada chip) abre um painel com todos os filtros.
+ * Uma linha (busca ou `leading` + botão "Filtros") e, embaixo, os filtros ativos como etiquetas
+ * removíveis. O botão abre um painel com todos os filtros.
  * Formulário GET: os filtros ficam na URL e funcionam sem JavaScript.
  */
-export function TransactionFilters({ action, sp, cards, categories, hideSource, allowDuplicates, dateFilter, compact, leading }: Props) {
+export function TransactionFilters({ action, sp, cards, categories, hideSource, allowDuplicates, dateFilter, leading }: Props) {
   const [open, setOpen] = useState(false);
   // o painel fica dentro do <form> (e montado), para os campos irem junto no envio
   const portal = useRef<HTMLDivElement>(null);
@@ -70,7 +70,9 @@ export function TransactionFilters({ action, sp, cards, categories, hideSource, 
   const period = dateFilter ? describe(fromDate, toDate, selectedMonth) : null;
   const value = sp.min && sp.max ? `R$ ${sp.min} a ${sp.max}` : sp.min ? `A partir de R$ ${sp.min}` : sp.max ? `Até R$ ${sp.max}` : null;
 
-  const count = [compact && sp.q, period, pickedCategories.length > 0, sp.origem, sp.situacao, value].filter(Boolean).length;
+  // busca no painel só quando a linha já tem outra coisa (o mês, no Resumo)
+  const searchInSheet = Boolean(leading);
+  const count = [searchInSheet && sp.q, period, pickedCategories.length > 0, sp.origem, sp.situacao, value].filter(Boolean).length;
   const show = () => setOpen(true);
   const clearHref = buildHref(action, { mes: dateFilter ? undefined : sp.mes, ordem: sp.ordem });
 
@@ -81,94 +83,61 @@ export function TransactionFilters({ action, sp, cards, categories, hideSource, 
     </div>
   );
 
-  // etiquetas dos filtros ativos (versão enxuta): cada uma tira só o seu filtro
-  const activeTags = compact
-    ? [
-        sp.q && { key: "q", label: `“${sp.q}”`, href: buildHref(action, sp, { q: undefined }) },
+  // etiquetas dos filtros ativos: cada uma tira só o seu filtro
+  const activeTags = [
+        period && { key: "periodo", label: period, href: buildHref(action, sp, { mes: undefined, de: undefined, ate: undefined }) },
+        searchInSheet && sp.q && { key: "q", label: `“${sp.q}”`, href: buildHref(action, sp, { q: undefined }) },
         pickedCategories.length > 0 && { key: "categoria", label: categoryLabel, href: buildHref(action, sp, { categoria: undefined }) },
         sp.origem && { key: "origem", label: card?.name ?? method?.label ?? "Cartão ou forma", href: buildHref(action, sp, { origem: undefined }) },
         sp.situacao && { key: "situacao", label: SITUATIONS[sp.situacao] ?? "Situação", href: buildHref(action, sp, { situacao: undefined }) },
         value && { key: "valor", label: value, href: buildHref(action, sp, { min: undefined, max: undefined }) },
-      ].filter((t): t is { key: string; label: string; href: string } => Boolean(t))
-    : [];
+  ].filter((t): t is { key: string; label: string; href: string } => Boolean(t));
 
   return (
-    <form action={action} className={cn("grid min-w-0", compact ? "mb-4 gap-2.5" : "mb-5 gap-3")}>
+    <form action={action} className="mb-4 grid min-w-0 gap-2.5">
       {!dateFilter && sp.mes && <input type="hidden" name="mes" value={sp.mes} />}
       {sp.ordem && <input type="hidden" name="ordem" value={sp.ordem} />}
 
-      {compact ? (
-        <>
-          <div className="flex items-center gap-2">
-            <div className="min-w-0 flex-1 md:max-w-xs">{leading}</div>
-            <button
-              type="button"
-              onClick={show}
-              className={cn(
-                "inline-flex h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition-colors",
-                count > 0 ? "border-foreground bg-foreground text-background" : "bg-card hover:bg-muted",
-              )}
-            >
-              <SlidersHorizontal className="size-4" aria-hidden />
-              {/* com filtro ativo, no celular fica só o ícone e o número (o mês não é cortado) */}
-              <span className={cn(count > 0 && "max-sm:sr-only")}>Filtros</span>
-              {count > 0 && (
-                <span className="valor -mr-1 rounded-full bg-background/20 px-1.5 text-xs">
-                  {count}
-                  <span className="sr-only"> ativos</span>
-                </span>
-              )}
-            </button>
-          </div>
-          {activeTags.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
-              {activeTags.map((t) => (
-                <Link
-                  key={t.key}
-                  href={t.href}
-                  className="inline-flex h-8 max-w-60 items-center gap-1 rounded-full border border-primary bg-accent pr-2 pl-3 text-[13px] font-medium text-accent-foreground hover:brightness-95"
-                  aria-label={`Tirar o filtro ${t.label}`}
-                >
-                  <span className="truncate">{t.label}</span>
-                  <X className="size-3.5 shrink-0" aria-hidden />
-                </Link>
-              ))}
-              {activeTags.length > 1 && (
-                <Link href={clearHref} className="inline-flex h-8 items-center px-2 text-[13px] font-semibold text-primary hover:underline">
-                  Limpar tudo
-                </Link>
-              )}
-            </div>
-          )}
-        </>
-      ) : (
-        searchField
-      )}
-
-      {!compact && (
-      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0">
+      <div className="flex items-center gap-2">
+        <div className={cn("min-w-0 flex-1", searchInSheet && "md:max-w-xs")}>{searchInSheet ? leading : searchField}</div>
         <button
           type="button"
           onClick={show}
-          className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full bg-foreground px-4 text-sm font-semibold text-background"
+          className={cn(
+            "inline-flex h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition-colors",
+            count > 0 ? "border-foreground bg-foreground text-background" : "bg-card hover:bg-muted",
+          )}
         >
           <SlidersHorizontal className="size-4" aria-hidden />
-          Filtros{count > 0 && ` · ${count}`}
+          {/* com filtro ativo, no celular fica só o ícone e o número (o mês não é cortado) */}
+          <span className={cn(count > 0 && "max-sm:sr-only")}>Filtros</span>
+          {count > 0 && (
+            <span className="valor -mr-1 rounded-full bg-background/20 px-1.5 text-xs">
+              {count}
+              <span className="sr-only"> ativos</span>
+            </span>
+          )}
         </button>
-        {dateFilter && <Chip icon={CalendarDays} label={period ?? "Período"} on={Boolean(period)} onClick={show} />}
-        <Chip icon={Tag} label={categoryLabel} on={pickedCategories.length > 0} onClick={show} />
-        {!hideSource && <Chip icon={Wallet} label={card?.name ?? method?.label ?? "Cartão ou forma"} on={Boolean(sp.origem)} onClick={show} />}
-        <Chip icon={CircleDot} label={(sp.situacao && SITUATIONS[sp.situacao]) || "Situação"} on={Boolean(sp.situacao)} onClick={show} />
-        <Chip label={value ?? "Valor"} on={Boolean(value)} onClick={show} />
-        {active && (
-          <Link
-            href={clearHref}
-            className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-primary hover:bg-accent"
-          >
-            <X className="size-4" aria-hidden /> Limpar
-          </Link>
-        )}
       </div>
+      {activeTags.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {activeTags.map((t) => (
+            <Link
+              key={t.key}
+              href={t.href}
+              className="inline-flex h-8 max-w-60 items-center gap-1 rounded-full border border-primary bg-accent pr-2 pl-3 text-[13px] font-medium text-accent-foreground hover:brightness-95"
+              aria-label={`Tirar o filtro ${t.label}`}
+            >
+              <span className="truncate">{t.label}</span>
+              <X className="size-3.5 shrink-0" aria-hidden />
+            </Link>
+          ))}
+          {activeTags.length > 1 && (
+            <Link href={clearHref} className="inline-flex h-8 items-center px-2 text-[13px] font-semibold text-primary hover:underline">
+              Limpar tudo
+            </Link>
+          )}
+        </div>
       )}
 
       <div ref={portal} />
@@ -184,7 +153,7 @@ export function TransactionFilters({ action, sp, cards, categories, hideSource, 
           <SheetDescription className="sr-only">Escolha período, categorias, cartão, situação e valor</SheetDescription>
 
           <div className="grid gap-4">
-            {compact && (
+            {searchInSheet && (
               <div className="grid gap-1.5">
                 <Label>Buscar</Label>
                 {searchField}
@@ -264,21 +233,5 @@ export function TransactionFilters({ action, sp, cards, categories, hideSource, 
         </SheetContent>
       </Sheet>
     </form>
-  );
-}
-
-function Chip({ icon: Icon, label, on, onClick }: { icon?: typeof Tag; label: string; on: boolean; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        "inline-flex h-11 max-w-60 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium transition-colors",
-        on ? "border-primary bg-accent text-accent-foreground" : "bg-card text-foreground hover:bg-muted",
-      )}
-    >
-      {Icon && <Icon className="size-4 shrink-0" aria-hidden />}
-      <span className="truncate">{label}</span>
-    </button>
   );
 }
