@@ -5,7 +5,7 @@ import { CategoryBadge, CategoryIcon } from "@/components/bufunfa/category-badge
 import { Section } from "@/components/bufunfa/section";
 import { PageHeader } from "@/components/bufunfa/page-header";
 import { EmptyState } from "@/components/bufunfa/empty-state";
-import { MonthNav } from "@/components/bufunfa/month-nav";
+import { MonthSwitcher } from "@/components/bufunfa/month-switcher";
 import { TransactionFilters } from "@/components/bufunfa/transaction-filters";
 import { sumTransactions } from "@/components/bufunfa/transaction-list";
 import { CategoryBreakdown, byCategory } from "@/components/bufunfa/category-breakdown";
@@ -102,8 +102,20 @@ export default async function ResumoPage({ searchParams }: { searchParams: Promi
   const allHref = buildHref("/lancamentos", spWithMonth);
 
   const header = <PageHeader size="hero" eyebrow={greeting} title="Sua bufunfa foi pra onde?" />;
-  const nav = <MonthNav month={month} hrefFor={(mes) => buildHref("/resumo", sp, { mes: mes === "todos" ? undefined : mes })} />;
-  const filters = <TransactionFilters action="/resumo" sp={spWithMonth} cards={cards} categories={categories} />;
+  // lista do seletor de mês: de 3 meses à frente até 2 anos atrás (sempre incluindo o mês visto)
+  const monthHref = (m: string) => buildHref("/resumo", sp, { mes: m.slice(0, 7) });
+  const pickerMonths = Array.from({ length: 27 }, (_, i) => addMonths(thisMonth, 3 - i));
+  if (!pickerMonths.includes(month)) pickerMonths.push(month);
+  pickerMonths.sort().reverse();
+  const nav = (
+    <MonthSwitcher
+      label={formatMonthBR(month).replace(" de ", " ")}
+      prevHref={monthHref(addMonths(month, -1))}
+      nextHref={monthHref(addMonths(month, 1))}
+      options={pickerMonths.map((m) => ({ label: formatMonthBR(m).split(" ")[0], href: monthHref(m), current: m === month, year: m.slice(0, 4) }))}
+    />
+  );
+  const filters = <TransactionFilters action="/resumo" sp={spWithMonth} cards={cards} categories={categories} compact leading={nav} />;
   const flaggedAlert =
     flagged.length > 0 ? (
       <Link
@@ -162,7 +174,6 @@ export default async function ResumoPage({ searchParams }: { searchParams: Promi
     return (
       <>
         {header}
-        {nav}
         {filters}
         <div className="grid gap-4 md:gap-6">
           {flaggedAlert}
@@ -238,7 +249,6 @@ export default async function ResumoPage({ searchParams }: { searchParams: Promi
   return (
     <>
       {header}
-      {nav}
       {filters}
 
       <div className="grid gap-4 md:gap-6">

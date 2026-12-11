@@ -31,6 +31,12 @@ type Props = {
    * só é mantido.
    */
   dateFilter?: boolean;
+  /**
+   * Versão enxuta (Resumo): uma linha com `leading` (ex.: o mês) e um botão "Filtros".
+   * A busca vai para dentro do painel e os filtros ativos aparecem como etiquetas removíveis.
+   */
+  compact?: boolean;
+  leading?: React.ReactNode;
 };
 
 const SITUATIONS: Record<string, string> = { verificar: "Não reconheço", contestado: "Contestados", duplicados: "Possíveis duplicados" };
@@ -39,10 +45,12 @@ const SITUATIONS: Record<string, string> = { verificar: "Não reconheço", conte
  * Busca grande + fileira de chips. "Filtros" (e cada chip) abre um painel com todos os filtros.
  * Formulário GET: os filtros ficam na URL e funcionam sem JavaScript.
  */
-export function TransactionFilters({ action, sp, cards, categories, hideSource, allowDuplicates, dateFilter }: Props) {
+export function TransactionFilters({ action, sp, cards, categories, hideSource, allowDuplicates, dateFilter, compact, leading }: Props) {
   const [open, setOpen] = useState(false);
   // o painel fica dentro do <form> (e montado), para os campos irem junto no envio
   const portal = useRef<HTMLDivElement>(null);
+  // ao abrir o painel, o foco vai para o título (e não para a busca, que abriria o teclado no celular)
+  const title = useRef<HTMLHeadingElement>(null);
 
   const selectedMonth = monthInputToISO(sp.mes ?? "") ?? undefined;
   const { fromDate, toDate } = dateRangeFromParams(sp);
@@ -62,19 +70,82 @@ export function TransactionFilters({ action, sp, cards, categories, hideSource, 
   const period = dateFilter ? describe(fromDate, toDate, selectedMonth) : null;
   const value = sp.min && sp.max ? `R$ ${sp.min} a ${sp.max}` : sp.min ? `A partir de R$ ${sp.min}` : sp.max ? `Até R$ ${sp.max}` : null;
 
-  const count = [period, pickedCategories.length > 0, sp.origem, sp.situacao, value].filter(Boolean).length;
+  const count = [compact && sp.q, period, pickedCategories.length > 0, sp.origem, sp.situacao, value].filter(Boolean).length;
   const show = () => setOpen(true);
+  const clearHref = buildHref(action, { mes: dateFilter ? undefined : sp.mes, ordem: sp.ordem });
+
+  const searchField = (
+    <div className="relative">
+      <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden />
+      <Input name="q" type="search" placeholder="Buscar pelo nome ou nota" defaultValue={sp.q} className="pl-12" aria-label="Buscar pelo nome" enterKeyHint="search" />
+    </div>
+  );
+
+  // etiquetas dos filtros ativos (versão enxuta): cada uma tira só o seu filtro
+  const activeTags = compact
+    ? [
+        sp.q && { key: "q", label: `“${sp.q}”`, href: buildHref(action, sp, { q: undefined }) },
+        pickedCategories.length > 0 && { key: "categoria", label: categoryLabel, href: buildHref(action, sp, { categoria: undefined }) },
+        sp.origem && { key: "origem", label: card?.name ?? method?.label ?? "Cartão ou forma", href: buildHref(action, sp, { origem: undefined }) },
+        sp.situacao && { key: "situacao", label: SITUATIONS[sp.situacao] ?? "Situação", href: buildHref(action, sp, { situacao: undefined }) },
+        value && { key: "valor", label: value, href: buildHref(action, sp, { min: undefined, max: undefined }) },
+      ].filter((t): t is { key: string; label: string; href: string } => Boolean(t))
+    : [];
 
   return (
-    <form action={action} className="mb-5 grid min-w-0 gap-3">
+    <form action={action} className={cn("grid min-w-0", compact ? "mb-4 gap-2.5" : "mb-5 gap-3")}>
       {!dateFilter && sp.mes && <input type="hidden" name="mes" value={sp.mes} />}
       {sp.ordem && <input type="hidden" name="ordem" value={sp.ordem} />}
 
-      <div className="relative">
-        <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden />
-        <Input name="q" type="search" placeholder="Buscar pelo nome ou nota" defaultValue={sp.q} className="pl-12" aria-label="Buscar pelo nome" enterKeyHint="search" />
-      </div>
+      {compact ? (
+        <>
+          <div className="flex items-center gap-2">
+            <div className="min-w-0 flex-1 md:max-w-xs">{leading}</div>
+            <button
+              type="button"
+              onClick={show}
+              className={cn(
+                "inline-flex h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition-colors",
+                count > 0 ? "border-foreground bg-foreground text-background" : "bg-card hover:bg-muted",
+              )}
+            >
+              <SlidersHorizontal className="size-4" aria-hidden />
+              {/* com filtro ativo, no celular fica só o ícone e o número (o mês não é cortado) */}
+              <span className={cn(count > 0 && "max-sm:sr-only")}>Filtros</span>
+              {count > 0 && (
+                <span className="valor -mr-1 rounded-full bg-background/20 px-1.5 text-xs">
+                  {count}
+                  <span className="sr-only"> ativos</span>
+                </span>
+              )}
+            </button>
+          </div>
+          {activeTags.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {activeTags.map((t) => (
+                <Link
+                  key={t.key}
+                  href={t.href}
+                  className="inline-flex h-8 max-w-60 items-center gap-1 rounded-full border border-primary bg-accent pr-2 pl-3 text-[13px] font-medium text-accent-foreground hover:brightness-95"
+                  aria-label={`Tirar o filtro ${t.label}`}
+                >
+                  <span className="truncate">{t.label}</span>
+                  <X className="size-3.5 shrink-0" aria-hidden />
+                </Link>
+              ))}
+              {activeTags.length > 1 && (
+                <Link href={clearHref} className="inline-flex h-8 items-center px-2 text-[13px] font-semibold text-primary hover:underline">
+                  Limpar tudo
+                </Link>
+              )}
+            </div>
+          )}
+        </>
+      ) : (
+        searchField
+      )}
 
+      {!compact && (
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0">
         <button
           type="button"
@@ -91,26 +162,34 @@ export function TransactionFilters({ action, sp, cards, categories, hideSource, 
         <Chip label={value ?? "Valor"} on={Boolean(value)} onClick={show} />
         {active && (
           <Link
-            href={buildHref(action, { mes: dateFilter ? undefined : sp.mes, ordem: sp.ordem })}
+            href={clearHref}
             className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-primary hover:bg-accent"
           >
             <X className="size-4" aria-hidden /> Limpar
           </Link>
         )}
       </div>
+      )}
 
       <div ref={portal} />
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent
           side="bottom"
           portalProps={{ container: portal, keepMounted: true }}
+          initialFocus={title}
           className="rounded-t-3xl px-4 pt-4 pb-[calc(1.75rem+env(safe-area-inset-bottom))] md:inset-x-0 md:mx-auto md:max-w-xl"
         >
           <span aria-hidden className="mx-auto -mt-1 block h-1.5 w-10 rounded-full bg-muted-foreground/25" />
-          <SheetTitle className="text-lg font-semibold">Filtros</SheetTitle>
+          <SheetTitle ref={title} tabIndex={-1} className="text-lg font-semibold outline-none">Filtros</SheetTitle>
           <SheetDescription className="sr-only">Escolha período, categorias, cartão, situação e valor</SheetDescription>
 
           <div className="grid gap-4">
+            {compact && (
+              <div className="grid gap-1.5">
+                <Label>Buscar</Label>
+                {searchField}
+              </div>
+            )}
             {dateFilter && (
               <div className="grid gap-1.5">
                 <Label>Período</Label>
@@ -177,7 +256,7 @@ export function TransactionFilters({ action, sp, cards, categories, hideSource, 
               Ver resultados
             </Button>
             {active && (
-              <Link href={buildHref(action, { mes: dateFilter ? undefined : sp.mes, ordem: sp.ordem })} className={buttonVariants({ variant: "ghost", size: "lg" })}>
+              <Link href={clearHref} className={buttonVariants({ variant: "ghost", size: "lg" })}>
                 Limpar filtros
               </Link>
             )}
