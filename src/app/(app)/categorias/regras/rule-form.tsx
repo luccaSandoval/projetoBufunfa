@@ -53,7 +53,7 @@ export function RuleForm({ rule, categories }: { rule?: MerchantRule; categories
       {state?.error && <FormAlert>{state.error}</FormAlert>}
       {state?.ok && rule && <FormAlert variant="success">{state.ok}</FormAlert>}
 
-      <div className="grid gap-3 sm:grid-cols-[9rem_1fr]">
+      <div className="grid gap-3 sm:grid-cols-[12rem_1fr]">
         <div className="grid gap-1.5">
           <Label htmlFor={id("match")}>Quando a descrição</Label>
           <Picker
@@ -70,7 +70,7 @@ export function RuleForm({ rule, categories }: { rule?: MerchantRule; categories
             name="pattern"
             defaultValue={v?.pattern ?? rule?.pattern ?? ""}
             placeholder="Ex.: UBER"
-            className="h-10 uppercase"
+            className="uppercase"
             aria-invalid={fe?.pattern ? true : undefined}
           />
           {fe?.pattern && <p className="text-xs text-destructive">{fe.pattern[0]}</p>}
@@ -85,7 +85,6 @@ export function RuleForm({ rule, categories }: { rule?: MerchantRule; categories
             name="display_name"
             defaultValue={v?.display_name ?? rule?.display_name ?? ""}
             placeholder="Ex.: Uber"
-            className="h-10"
             aria-invalid={fe?.display_name ? true : undefined}
           />
           {fe?.display_name && <p className="text-xs text-destructive">{fe.display_name[0]}</p>}
@@ -103,17 +102,17 @@ export function RuleForm({ rule, categories }: { rule?: MerchantRule; categories
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={pending || busy} className="h-9">
+        <Button type="submit" disabled={pending || busy}>
           {pending ? <Loader2 className="animate-spin" aria-hidden /> : <Save aria-hidden />}
           {rule ? "Salvar" : "Criar regra"}
         </Button>
         {rule && (
           <>
-            <Button type="button" variant="outline" onClick={apply} disabled={pending || busy} className="h-9">
+            <Button type="button" variant="outline" onClick={apply} disabled={pending || busy}>
               {busy ? <Loader2 className="animate-spin" aria-hidden /> : <Wand2 aria-hidden />}
               Aplicar aos lançamentos antigos
             </Button>
-            <Button type="button" variant={confirmDelete ? "destructive" : "ghost"} onClick={remove} disabled={pending || busy} className="h-9">
+            <Button type="button" variant={confirmDelete ? "destructive" : "ghost"} onClick={remove} disabled={pending || busy}>
               <Trash2 aria-hidden />
               {confirmDelete ? "Confirmar exclusão" : "Excluir"}
             </Button>

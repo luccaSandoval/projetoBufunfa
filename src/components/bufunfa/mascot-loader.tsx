@@ -13,10 +13,10 @@ type Props = {
 };
 
 /**
- * Carregando com o mascote: ele pula, a sombra acompanha e três pontinhos piscam.
+ * Carregando com o mascote: ele pula, a sombra acompanha e uma barrinha corre embaixo.
  * Com "reduzir movimento" ligado no aparelho, ele não pula: só "respira" devagar.
  */
-export function MascotLoader({ label = "Carregando", variant = "page", className }: Props) {
+export function MascotLoader({ label = "Contando as moedinhas…", variant = "page", className }: Props) {
   const page = variant !== "inline";
   return (
     <div
@@ -29,7 +29,7 @@ export function MascotLoader({ label = "Carregando", variant = "page", className
         className,
       )}
     >
-      <div className={cn("relative flex flex-col items-center", page ? "w-36" : "w-24")}>
+      <div className={cn("relative flex flex-col items-center", page ? "w-32" : "w-20")}>
         <Image
           src="/brand/mascote.png"
           alt=""
@@ -39,16 +39,12 @@ export function MascotLoader({ label = "Carregando", variant = "page", className
           className="mascot-bounce h-auto w-full select-none"
           draggable={false}
         />
-        <span aria-hidden className={cn("mascot-shadow mt-1 block rounded-full bg-foreground/15", page ? "h-2.5 w-24" : "h-2 w-16")} />
+        <span aria-hidden className={cn("mascot-shadow mt-1 block rounded-full bg-foreground/15", page ? "h-2.5 w-20" : "h-2 w-14")} />
       </div>
-      <p className={cn("mt-4 font-medium text-muted-foreground", page ? "text-sm" : "text-xs")}>
-        {label}
-        <span aria-hidden className="mascot-dots ml-0.5 inline-flex">
-          <span>.</span>
-          <span>.</span>
-          <span>.</span>
-        </span>
-      </p>
+      <p className={cn("mt-4 font-semibold", page ? "text-[15px]" : "text-sm")}>{label}</p>
+      <span aria-hidden className={cn("mt-3 block h-1.5 overflow-hidden rounded-full bg-muted", page ? "w-32" : "w-24")}>
+        <span className="loader-bar block h-full w-2/5 rounded-full bg-primary" />
+      </span>
     </div>
   );
 }

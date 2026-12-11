@@ -1,18 +1,17 @@
 import Link from "next/link";
-import { SearchX } from "lucide-react";
-import { EmptyState } from "@/components/bufunfa/empty-state";
+import { SystemState } from "@/components/bufunfa/system-state";
 import { buttonVariants } from "@/components/ui/button";
 
 /** 404 dentro do app (ex.: lançamento, cartão ou categoria que não existe mais), com o menu na tela. */
 export default function AppNotFound() {
   return (
-    <EmptyState
-      icon={SearchX}
-      title="Não encontramos isso por aqui"
-      description="Pode ter sido excluído ou o endereço está errado."
-      action={
-        <Link href="/resumo" className={buttonVariants({ className: "rounded-full px-4" })}>
-          Voltar para o Resumo
+    <SystemState
+      code="404"
+      title="Essa página sumiu igual bufunfa no fim do mês"
+      description="O endereço pode estar errado, a página mudou de lugar ou o item foi excluído."
+      actions={
+        <Link href="/resumo" className={buttonVariants({ size: "xl", className: "sm:w-auto" })}>
+          Voltar pro resumo
         </Link>
       }
     />

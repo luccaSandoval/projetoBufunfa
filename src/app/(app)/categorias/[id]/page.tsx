@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { PageHeader } from "@/components/bufunfa/page-header";
+import { SubHeader } from "@/components/bufunfa/page-header";
 import { Separator } from "@/components/ui/separator";
 import { getCategory } from "@/lib/data/queries";
 import { CategoryForm } from "../category-form";
@@ -15,10 +15,12 @@ export default async function EditarCategoriaPage({ params }: { params: Promise<
 
   return (
     <>
-      <PageHeader title="Editar categoria" description={category.name} />
+      <div className="mx-auto max-w-2xl">
+        <SubHeader kind="close" backHref="/categorias" overline={category.name} title="Editar categoria" />
+      </div>
       <CategoryForm category={category} />
-      <Separator className="my-8 max-w-lg" />
-      <div className="max-w-lg">
+      <Separator className="mx-auto my-8 max-w-2xl" />
+      <div className="mx-auto max-w-2xl">
         <DeleteCategoryButton categoryId={category.id} />
       </div>
     </>

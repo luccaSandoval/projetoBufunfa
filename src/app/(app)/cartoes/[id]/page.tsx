@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Archive, ArchiveRestore } from "lucide-react";
-import { PageHeader } from "@/components/bufunfa/page-header";
+import { SubHeader } from "@/components/bufunfa/page-header";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { getCard } from "@/lib/data/queries";
@@ -18,14 +18,16 @@ export default async function EditarCartaoPage({ params }: { params: Promise<{ i
 
   return (
     <>
-      <PageHeader title="Editar cartão" description={card.name} />
+      <div className="mx-auto max-w-2xl">
+        <SubHeader kind="close" backHref="/cartoes" overline={card.name} title="Editar cartão" />
+      </div>
       <CardForm card={card} />
 
-      <Separator className="my-8 max-w-lg" />
-      <section className="grid max-w-lg gap-3">
-        <h2 className="text-sm font-semibold">Mais opções</h2>
+      <Separator className="mx-auto my-8 max-w-2xl" />
+      <section className="mx-auto grid max-w-2xl gap-3">
+        <h2 className="text-lg font-semibold">Mais opções</h2>
         <form action={setCardArchived.bind(null, card.id, !card.archived_at)}>
-          <Button type="submit" variant="outline" className="h-10 w-full justify-start">
+          <Button type="submit" variant="outline" size="lg" className="w-full justify-start">
             {card.archived_at ? <ArchiveRestore aria-hidden /> : <Archive aria-hidden />}
             {card.archived_at ? "Reativar cartão" : "Arquivar cartão (some das opções, mantém o histórico)"}
           </Button>

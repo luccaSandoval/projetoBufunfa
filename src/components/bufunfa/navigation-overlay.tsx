@@ -64,7 +64,7 @@ export function NavigationOverlay() {
 
   return (
     <div className="nav-overlay fixed inset-0 z-[60] grid place-items-center bg-background/60 backdrop-blur-[2px]" aria-busy="true">
-      <div className="rounded-3xl bg-background/80 px-8 py-6 shadow-xl ring-1 ring-foreground/10">
+      <div className="rounded-3xl border bg-card px-10 py-8 shadow-xl dark:shadow-none">
         <MascotLoader variant="overlay" />
       </div>
     </div>

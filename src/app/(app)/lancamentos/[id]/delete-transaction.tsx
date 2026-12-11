@@ -43,7 +43,7 @@ export function DeleteTransaction({ id, installment }: Props) {
       ) : (
         <input type="hidden" name="scope" value="one" />
       )}
-      <Button type="submit" variant="destructive" className={installment ? "h-10" : "h-10 w-full justify-start sm:col-span-2"}>
+      <Button type="submit" variant="destructive" size="lg" className={installment ? "" : "w-full justify-start sm:col-span-2"}>
         <Trash2 aria-hidden /> Excluir
       </Button>
     </form>

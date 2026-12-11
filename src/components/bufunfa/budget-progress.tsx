@@ -21,34 +21,36 @@ export function budgetRows(transactions: Transaction[], categories: Category[]):
 }
 
 /** Situação com ícone + texto (a cor nunca é a única pista). */
-function status(pct: number) {
-  const cls = "size-3.5";
-  if (pct > 100) return { label: "Estourou", icon: <CircleAlert className={cls} aria-hidden />, bar: "bg-destructive", text: "text-destructive" };
-  if (pct >= 80)
-    return { label: "Perto do limite", icon: <TriangleAlert className={cls} aria-hidden />, bar: "bg-amber-500", text: "text-amber-700 dark:text-amber-400" };
-  return { label: "No ritmo", icon: <CircleCheck className={cls} aria-hidden />, bar: "bg-primary", text: "text-primary" };
+function status(pct: number, left: number) {
+  const cls = "size-4 shrink-0";
+  if (left < 0)
+    return { text: `Passou ${formatBRL(-left)} do limite`, icon: <CircleAlert className={cls} aria-hidden />, bar: "bg-destructive", tone: "text-danger-foreground" };
+  if (pct >= 90)
+    return { text: `Quase lá: sobram ${formatBRL(left)}`, icon: <TriangleAlert className={cls} aria-hidden />, bar: "bg-warning", tone: "text-warning-foreground dark:text-warning" };
+  return { text: `Sobram ${formatBRL(left)}`, icon: <CircleCheck className={cls} aria-hidden />, bar: "bg-primary", tone: "text-success" };
 }
 
 export function BudgetProgress({ rows, hrefFor }: { rows: BudgetRow[]; hrefFor: (categoryId: string) => string }) {
   return (
-    <ul className="grid gap-4">
+    <ul className="grid gap-3">
       {rows.map(({ category, budget, spent }) => {
         // arredonda uma vez: o número mostrado e a situação sempre concordam
         const pct = Math.round((spent / budget) * 100);
-        const s = status(pct);
         const left = budget - spent;
+        const s = status(pct, left);
         return (
           <li key={category.id}>
-            <Link href={hrefFor(category.id)} className="-mx-2 block rounded-lg px-2 py-1 transition-colors hover:bg-muted">
-              <div className="mb-1 flex items-center gap-2 text-sm">
-                <CategoryIcon color={category.color} icon={category.icon} className="size-7 [&_svg]:size-3.5" />
-                <span className="min-w-0 flex-1 truncate font-medium">{category.name}</span>
-                <span className="tabular-nums">
-                  <strong>{formatBRL(spent)}</strong> <span className="text-muted-foreground">de {formatBRL(budget)}</span>
+            <Link href={hrefFor(category.id)} className="-mx-2 block rounded-xl px-2 py-2 transition-colors hover:bg-muted">
+              <div className="mb-2 flex items-center gap-3">
+                <CategoryIcon color={category.color} icon={category.icon} className="size-9 rounded-[10px] [&_svg]:size-4" />
+                <span className="min-w-0 flex-1 truncate text-[15px] font-medium">{category.name}</span>
+                <span className="valor flex shrink-0 flex-col items-end text-[13px] text-muted-foreground sm:block">
+                  <strong className="text-[15px] font-semibold text-foreground">{formatBRL(spent)}</strong>
+                  <span> de {formatBRL(budget)}</span>
                 </span>
               </div>
               <div
-                className="h-2 overflow-hidden rounded-full bg-muted"
+                className="h-2.5 overflow-hidden rounded-full bg-muted"
                 role="progressbar"
                 aria-valuenow={pct}
                 aria-valuemin={0}
@@ -57,13 +59,10 @@ export function BudgetProgress({ rows, hrefFor }: { rows: BudgetRow[]; hrefFor: 
               >
                 <div className={cn("h-full rounded-full", s.bar)} style={{ width: `${Math.min(pct, 100)}%` }} />
               </div>
-              <p className={cn("mt-1 inline-flex items-center gap-1 text-xs", s.text)}>
+              <p className={cn("mt-1.5 flex items-center gap-1.5 text-[13px] font-medium", s.tone)}>
                 {s.icon}
-                {s.label} · {pct}%
-                <span className="text-muted-foreground">
-                  {" "}
-                  · {left >= 0 ? `sobram ${formatBRL(left)}` : `passou ${formatBRL(-left)}`}
-                </span>
+                {s.text}
+                <span className="valor ml-auto font-normal text-muted-foreground">{pct}%</span>
               </p>
             </Link>
           </li>

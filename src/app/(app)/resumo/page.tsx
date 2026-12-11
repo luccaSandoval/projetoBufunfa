@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BadgePercent, FileUp, Gauge, ListOrdered, PartyPopper, PiggyBank, SearchX, ShieldAlert, TrendingDown, TrendingUp } from "lucide-react";
+import { ChevronRight, Pencil, Percent, SearchX, TrendingDown, TrendingUp, TriangleAlert, Upload } from "lucide-react";
+import { CategoryBadge, CategoryIcon } from "@/components/bufunfa/category-badge";
+import { Section } from "@/components/bufunfa/section";
 import { PageHeader } from "@/components/bufunfa/page-header";
 import { EmptyState } from "@/components/bufunfa/empty-state";
 import { MonthNav } from "@/components/bufunfa/month-nav";
@@ -11,12 +13,11 @@ import { MonthlyChart } from "@/components/bufunfa/monthly-chart";
 import { BudgetProgress, budgetRows } from "@/components/bufunfa/budget-progress";
 import { buttonVariants } from "@/components/ui/button";
 import { getCards, getCategories, getDisplayName, getFlaggedTransactions, getTransactions } from "@/lib/data/queries";
-import { addMonths, formatDateBR, greetingBR, formatMonthBR, formatMonthShortBR, monthInputToISO, monthOf, todayISO } from "@/lib/dates";
+import { addMonths, daysInMonth, daysUntil, formatDateBR, formatDayLongBR, greetingBR, formatMonthBR, formatMonthShortBR, monthInputToISO, monthOf, todayISO } from "@/lib/dates";
 import { buildHref, hasActiveFilters, toQueryFilters, type FilterParams } from "@/lib/filters";
 import { formatBRL } from "@/lib/money";
 import { paymentMethodInfo } from "@/lib/payment-methods";
 import { transactionTitle, type Card, type Transaction } from "@/lib/types";
-import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Resumo" };
 
@@ -90,55 +91,69 @@ export default async function ResumoPage({ searchParams }: { searchParams: Promi
   const biggest = current.filter((t) => !t.is_refund).sort((a, b) => b.amount_cents - a.amount_cents).slice(0, 5);
   const delta = prevNet > 0 ? ((totals.net - prevNet) / prevNet) * 100 : null;
 
-  const header = (
-    <PageHeader
-      eyebrow={greeting}
-      title="Sua bufunfa foi pra onde?"
-      description="O raio-x do mês: tudo o que caiu nas faturas e nos outros pagamentos."
-      actions={
-        // lista geral, com os filtros atuais (sem prender no mês)
-        <Link href={buildHref("/lancamentos", sp, { mes: undefined })} className={cn(buttonVariants({ variant: "outline" }), "rounded-full px-3")}>
-          <ListOrdered aria-hidden /> Ver todos os lançamentos
-        </Link>
-      }
-    />
-  );
+  const categoriesById = new Map(categories.map((c) => [c.id, c]));
+  const feesDetail = fees
+    .slice(0, 3)
+    .map((t) => `${transactionTitle(t)} ${formatBRL(t.amount_cents)}`)
+    .join(" · ");
+  // orçamento: dias até o fim do mês (só no mês atual)
+  const daysToClose =
+    month === thisMonth ? daysUntil(`${month.slice(0, 8)}${String(daysInMonth(Number(month.slice(0, 4)), Number(month.slice(5, 7)))).padStart(2, "0")}`) : null;
+  const allHref = buildHref("/lancamentos", spWithMonth);
+
+  const header = <PageHeader size="hero" eyebrow={greeting} title="Sua bufunfa foi pra onde?" />;
   const nav = <MonthNav month={month} hrefFor={(mes) => buildHref("/resumo", sp, { mes: mes === "todos" ? undefined : mes })} />;
   const filters = <TransactionFilters action="/resumo" sp={spWithMonth} cards={cards} categories={categories} />;
   const flaggedAlert =
     flagged.length > 0 ? (
       <Link
         href={buildHref("/lancamentos", {}, { situacao: notRecognized ? "verificar" : "contestado" })}
-        className="mb-4 flex items-center gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm transition-colors hover:bg-amber-500/15"
+        className="flex items-center gap-3 rounded-2xl border border-warning-border bg-warning-surface p-4 text-warning-foreground transition-colors hover:brightness-[0.98]"
       >
-        <ShieldAlert className="size-5 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden />
-        <span className="flex-1">
-          {notRecognized > 0 && (
-            <>
-              <strong>
-                {notRecognized} {notRecognized === 1 ? "compra" : "compras"} que você não reconhece
-              </strong>
-              {flagged.length > notRecognized && <> e {flagged.length - notRecognized} contestada(s)</>}
-            </>
-          )}
-          {notRecognized === 0 && (
-            <strong>
-              {flagged.length} {flagged.length === 1 ? "compra contestada" : "compras contestadas"}
-            </strong>
-          )}{" "}
-          somando {formatBRL(flaggedCents)}. Toque para ver e resolver.
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-warning/15 text-warning">
+          <TriangleAlert className="size-5" aria-hidden />
         </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] font-semibold">
+            {notRecognized > 0
+              ? `${notRecognized} ${notRecognized === 1 ? "lançamento não reconhecido" : "lançamentos não reconhecidos"}`
+              : `${flagged.length} ${flagged.length === 1 ? "compra contestada" : "compras contestadas"}`}
+            {notRecognized > 0 && flagged.length > notRecognized && ` e ${flagged.length - notRecognized} contestado(s)`}
+          </span>
+          <span className="block text-[13px] opacity-90">
+            Somam <span className="valor">{formatBRL(flaggedCents)}</span>. Confira antes de a fatura fechar.
+          </span>
+        </span>
+        <ChevronRight className="size-5 shrink-0" aria-hidden />
       </Link>
     ) : null;
 
-  const chartSection = (
-    <section className="rounded-xl border p-4">
-      <h2 className="mb-1 text-sm font-semibold">Total nos últimos {HISTORY_MONTHS} meses</h2>
-      <p className="mb-3 text-xs text-muted-foreground">{filtered ? "Com os filtros aplicados." : "Por mês da fatura."} Clique numa coluna para ver o mês.</p>
-      <MonthlyChart data={chart} />
-      {/* O clique na coluna troca o mês do Resumo; daqui vai para os lançamentos desse mês */}
-      <Link href={buildHref("/lancamentos", spWithMonth)} className={cn(buttonVariants({ variant: "outline", size: "sm" }), "mt-3 w-full rounded-full")}>
-        <ListOrdered aria-hidden /> Ver lançamentos de {formatMonthBR(month)}
+  const hero = (
+    <section className="rounded-3xl bg-hero p-5 text-hero-foreground md:p-6">
+      <p className="text-sm font-medium text-hero-muted">{filtered ? "Total filtrado" : "Total do mês"}</p>
+      <p className="valor mt-1 text-[42px] leading-none font-bold tracking-tighter md:text-5xl">{formatBRL(totals.net)}</p>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {delta !== null && (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 px-3 py-1 text-[13px] font-medium">
+            {delta > 0 ? <TrendingUp className="size-4" aria-hidden /> : <TrendingDown className="size-4" aria-hidden />}
+            {Math.abs(delta).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% {delta > 0 ? "a mais" : "a menos"} que {formatMonthBR(addMonths(month, -1)).split(" ")[0]}
+          </span>
+        )}
+        {current.length > 0 && (
+          <span className="valor text-[13px] text-hero-muted">
+            {current.length} {current.length === 1 ? "lançamento" : "lançamentos"}
+            {totals.refunds > 0 && ` · estornos − ${formatBRL(totals.refunds)}`}
+          </span>
+        )}
+      </div>
+      {chart.some((p) => p.cents !== 0) && (
+        <div className="mt-5">
+          <MonthlyChart data={chart} />
+        </div>
+      )}
+      <Link href={allHref} className="mt-4 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-hero-foreground hover:underline">
+        Ver lançamentos de {formatMonthBR(month).split(" ")[0]}
+        <ChevronRight className="size-4" aria-hidden />
       </Link>
     </section>
   );
@@ -147,164 +162,202 @@ export default async function ResumoPage({ searchParams }: { searchParams: Promi
     return (
       <>
         {header}
-        {flaggedAlert}
         {nav}
         {filters}
-        {filtered ? (
-          <EmptyState icon={SearchX} title="Nada encontrado" description="Nenhum lançamento deste mês bate com esses filtros." />
-        ) : (
-          <EmptyState
-            icon={PiggyBank}
-            title="Nada por aqui neste mês"
-            description="Importe uma fatura ou lance seus gastos e a gente mostra direitinho pra onde foi cada centavo."
-            action={
-              <Link href="/importar" className={buttonVariants()}>
-                <FileUp aria-hidden /> Importar fatura
-              </Link>
-            }
-          />
-        )}
-        {/* Mês vazio: o gráfico continua aqui para voltar a um mês com dados */}
-        {chart.some((p) => p.cents !== 0) && <div className="mt-6">{chartSection}</div>}
+        <div className="grid gap-4 md:gap-6">
+          {flaggedAlert}
+          {filtered ? (
+            <EmptyState icon={SearchX} title="Nada encontrado" description="Nenhum lançamento deste mês bate com esses filtros." />
+          ) : (
+            <EmptyState
+              title="Nada por aqui neste mês"
+              description="Importe uma fatura ou lance seus gastos e a gente mostra direitinho pra onde foi cada centavo."
+              action={
+                <>
+                  <Link href="/importar" className={buttonVariants({ size: "lg" })}>
+                    <Upload aria-hidden /> Importar fatura
+                  </Link>
+                  <Link href="/lancamentos/novo" className={buttonVariants({ variant: "outline", size: "lg" })}>
+                    <Pencil aria-hidden /> Lançar à mão
+                  </Link>
+                </>
+              }
+            />
+          )}
+          {/* Mês vazio: o gráfico continua aqui para voltar a um mês com dados */}
+          {chart.some((p) => p.cents !== 0) && hero}
+        </div>
       </>
     );
   }
 
-  return (
-    <>
-      {header}
-      {flaggedAlert}
-      {nav}
-      {filters}
-
-      {/* Números do mês */}
-      <div className="mb-6 grid gap-2 sm:grid-cols-4">
-        <div className="rounded-xl border border-primary/40 bg-primary/5 p-4 sm:col-span-2">
-          <p className="text-xs text-muted-foreground">{filtered ? "Total filtrado" : "Total do mês"}</p>
-          <p className="text-3xl font-semibold tracking-tight tabular-nums text-primary">{formatBRL(totals.net)}</p>
-          {delta !== null && (
-            <p className={cn("mt-1 inline-flex items-center gap-1 text-xs", delta > 0 ? "text-amber-700 dark:text-amber-400" : "text-primary")}>
-              {delta > 0 ? <TrendingUp className="size-3.5" aria-hidden /> : <TrendingDown className="size-3.5" aria-hidden />}
-              {Math.abs(delta).toLocaleString("pt-BR", { maximumFractionDigits: 0 })}% {delta > 0 ? "a mais" : "a menos"} que {formatMonthBR(addMonths(month, -1))}
-            </p>
-          )}
+  const feesBlock = (
+    <Section>
+      <div className="flex items-center gap-3">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+          <Percent className="size-5" aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-[15px] font-semibold">Taxas do mês</p>
+          <p className="truncate text-[13px] text-muted-foreground">
+            {feesTotal > 0 ? feesDetail : "Nenhuma taxa neste mês. Sua bufunfa agradece!"}
+          </p>
         </div>
-        <div className="rounded-xl border p-4">
-          <p className="text-xs text-muted-foreground">Gastos · estornos</p>
-          <p className="text-base font-semibold tabular-nums">{formatBRL(totals.spent)}</p>
-          <p className="text-xs tabular-nums text-primary">− {formatBRL(totals.refunds)}</p>
-        </div>
-        <div className="rounded-xl border p-4">
-          <p className="text-xs text-muted-foreground">Lançamentos</p>
-          <p className="text-base font-semibold tabular-nums">{current.length}</p>
-          <Link href={buildHref("/lancamentos", spWithMonth)} className="text-xs text-primary hover:underline">
-            ver todos
-          </Link>
-        </div>
+        <span className="valor shrink-0 text-[15px] font-semibold">{formatBRL(feesTotal)}</span>
       </div>
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        <section className="rounded-xl border p-4">
-          <h2 className="mb-3 text-sm font-semibold">Para onde foi</h2>
-          <CategoryBreakdown slices={byCategory(current, categories)} hrefFor={(id) => buildHref("/lancamentos", spWithMonth, { categoria: id })} />
-        </section>
-
-        <div className="grid content-start gap-6">
-          <section className="rounded-xl border p-4">
-            <h2 className="mb-1 flex items-center gap-2 text-sm font-semibold">
-              <Gauge className="size-4" aria-hidden /> Orçamentos do mês
-            </h2>
-            {budgets.length > 0 ? (
-              <>
-                {filtered && <p className="mb-2 text-xs text-muted-foreground">Considera o mês inteiro, sem os filtros.</p>}
-                <div className="mt-3">
-                  <BudgetProgress rows={budgets} hrefFor={(id) => buildHref("/lancamentos", { mes: month.slice(0, 7) }, { categoria: id })} />
-                </div>
-              </>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                Defina quanto quer gastar por mês em cada categoria e acompanhe aqui.{" "}
-                <Link href="/categorias" className="text-primary hover:underline">
-                  Definir orçamentos
-                </Link>
-              </p>
-            )}
-          </section>
-
-          {chartSection}
-
-          {/* Taxas escondidas */}
-          <section className={cn("rounded-xl border p-4", feesTotal > 0 && "border-amber-500/40 bg-amber-500/5")}>
-            <h2 className="mb-1 flex items-center gap-2 text-sm font-semibold">
-              <BadgePercent className="size-4" aria-hidden /> Taxas escondidas
-            </h2>
-            {feesTotal > 0 ? (
-              <>
-                <p className="text-sm">
-                  <strong className="tabular-nums">{formatBRL(feesTotal)}</strong> em IOF, anuidade, juros e outras taxas.
-                  {" "}Em 12 meses, isso daria <strong className="tabular-nums">{formatBRL(feesTotal * 12)}</strong>.
-                </p>
-                <ul className="mt-2 divide-y text-sm">
-                  {fees.map((t) => (
-                    <li key={t.id}>
-                      <Link href={`/lancamentos/${t.id}`} className="flex justify-between gap-2 py-1.5 hover:underline">
-                        <span className="min-w-0 truncate">{transactionTitle(t)}</span>
-                        <span className="shrink-0 tabular-nums">{formatBRL(t.amount_cents)}</span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            ) : (
-              <p className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
-                <PartyPopper className="size-4 text-primary" aria-hidden /> Nenhuma taxa neste mês. Sua bufunfa agradece!
-              </p>
-            )}
-          </section>
-        </div>
-
-        <section className="rounded-xl border p-4">
-          <h2 className="mb-3 text-sm font-semibold">Por cartão e forma de pagamento</h2>
-          {sources.length === 0 && <p className="text-sm text-muted-foreground">Nada a somar com esses filtros.</p>}
-          <ul className="divide-y text-sm">
-            {sources.map(([key, cents]) => (
-              <li key={key}>
-                <Link
-                  href={key.startsWith("card:") ? `/faturas/${key.slice(5)}?mes=${month.slice(0, 7)}` : buildHref("/lancamentos", spWithMonth, { origem: key })}
-                  className="flex items-center justify-between gap-2 py-2 hover:underline"
-                >
-                  <span className="inline-flex min-w-0 items-center gap-2">
-                    {key.startsWith("card:") && (
-                      <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: cardsById.get(key.slice(5))?.color }} aria-hidden />
-                    )}
-                    <span className="truncate">{sourceName(key, cardsById)}</span>
-                  </span>
-                  <span className="shrink-0 font-semibold tabular-nums">{formatBRL(cents)}</span>
+      {feesTotal > 0 && (
+        <>
+          <p className="mt-3 text-[13px] text-muted-foreground">
+            IOF, anuidade, juros e outras taxas. Em 12 meses, isso daria <strong className="valor text-foreground">{formatBRL(feesTotal * 12)}</strong>.
+          </p>
+          <ul className="mt-2 divide-y">
+            {fees.map((t) => (
+              <li key={t.id}>
+                <Link href={`/lancamentos/${t.id}`} className="flex min-h-11 items-center justify-between gap-2 text-sm hover:underline">
+                  <span className="min-w-0 truncate">{transactionTitle(t)}</span>
+                  <span className="valor shrink-0 font-semibold">{formatBRL(t.amount_cents)}</span>
                 </Link>
               </li>
             ))}
           </ul>
-        </section>
+        </>
+      )}
+    </Section>
+  );
 
-        <section className="rounded-xl border p-4">
-          <h2 className="mb-3 text-sm font-semibold">Maiores gastos</h2>
-          <ol className="divide-y text-sm">
-            {biggest.map((t) => (
-              <li key={t.id}>
-                <Link href={`/lancamentos/${t.id}`} className="flex items-center justify-between gap-2 py-2 hover:underline">
-                  <span className="min-w-0">
-                    <span className="block truncate">{transactionTitle(t)}</span>
-                    <span className="text-xs text-muted-foreground">
-                      {formatDateBR(t.purchase_date)}
-                      {t.installment_number && ` · parcela ${t.installment_number}/${t.installment_total}`}
+  const biggestRows = biggest.slice(0, 4);
+  const detailOf = (t: Transaction) =>
+    [
+      formatDayLongBR(t.purchase_date),
+      t.payment_method === "credito" && t.card_id ? (cardsById.get(t.card_id)?.name ?? "Cartão") : paymentMethodInfo(t.payment_method).label,
+      t.installment_number ? `parcela ${t.installment_number}/${t.installment_total}` : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+
+  return (
+    <>
+      {header}
+      {nav}
+      {filters}
+
+      <div className="grid gap-4 md:gap-6">
+        <div className="grid gap-4 md:gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          {hero}
+          <div className="grid content-start gap-4 md:gap-6">
+            {flaggedAlert}
+            {feesBlock}
+          </div>
+        </div>
+
+        <div className="grid gap-4 md:gap-6 lg:grid-cols-2">
+          <Section title="Por categoria" link={{ href: allHref, label: "Ver todas" }}>
+            <CategoryBreakdown slices={byCategory(current, categories)} limit={6} hrefFor={(id) => buildHref("/lancamentos", spWithMonth, { categoria: id })} />
+          </Section>
+
+          <Section
+            title="Orçamento"
+            aside={
+              daysToClose !== null && daysToClose >= 0 ? (
+                <span className="text-[13px] font-medium text-muted-foreground">
+                  {daysToClose === 0 ? "Fecha hoje" : `${daysToClose} ${daysToClose === 1 ? "dia" : "dias"} para fechar`}
+                </span>
+              ) : undefined
+            }
+          >
+            {budgets.length > 0 ? (
+              <>
+                {filtered && <p className="mb-2 text-[13px] text-muted-foreground">Considera o mês inteiro, sem os filtros.</p>}
+                <BudgetProgress rows={budgets} hrefFor={(id) => buildHref("/lancamentos", { mes: month.slice(0, 7) }, { categoria: id })} />
+              </>
+            ) : (
+              <p className="text-[15px] text-muted-foreground">
+                Defina quanto quer gastar por mês em cada categoria e acompanhe aqui.{" "}
+                <Link href="/categorias" className="font-semibold text-primary hover:underline">
+                  Definir orçamentos
+                </Link>
+              </p>
+            )}
+          </Section>
+        </div>
+
+        <Section title="Maiores gastos" link={{ href: buildHref("/lancamentos", spWithMonth, { ordem: "maior" }), label: "Ver lançamentos" }}>
+          {/* celular: lista */}
+          <ul className="grid gap-1 md:hidden">
+            {biggestRows.map((t) => {
+              const c = t.category_id ? categoriesById.get(t.category_id) : undefined;
+              return (
+                <li key={t.id}>
+                  <Link href={`/lancamentos/${t.id}`} className="-mx-2 flex min-h-14 items-center gap-3 rounded-xl px-2 py-1.5 hover:bg-muted">
+                    <CategoryIcon color={c?.color} icon={c?.icon} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[15px] font-medium">{transactionTitle(t)}</span>
+                      <span className="block truncate text-[13px] text-muted-foreground">{detailOf(t)}</span>
                     </span>
+                    <span className="valor shrink-0 text-[15px] font-semibold">{formatBRL(t.amount_cents)}</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+          {/* computador: tabela */}
+          <table className="hidden w-full text-left text-sm md:table">
+            <thead className="text-[13px] text-muted-foreground">
+              <tr className="border-b">
+                <th className="py-2 pr-3 font-medium">Descrição</th>
+                <th className="py-2 pr-3 font-medium">Categoria</th>
+                <th className="py-2 pr-3 font-medium">Pagamento</th>
+                <th className="py-2 pr-3 font-medium">Data</th>
+                <th className="py-2 text-right font-medium">Valor</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {biggestRows.map((t) => {
+                const c = t.category_id ? categoriesById.get(t.category_id) : undefined;
+                return (
+                  <tr key={t.id} className="relative hover:bg-muted/60">
+                    <td className="max-w-64 py-3 pr-3">
+                      <Link href={`/lancamentos/${t.id}`} className="block truncate text-[15px] font-medium after:absolute after:inset-0">
+                        {transactionTitle(t)}
+                      </Link>
+                      {t.installment_number && <span className="text-[13px] text-muted-foreground">parcela {t.installment_number}/{t.installment_total}</span>}
+                    </td>
+                    <td className="py-3 pr-3">
+                      <CategoryBadge name={c?.name} color={c?.color} icon={c?.icon} />
+                    </td>
+                    <td className="py-3 pr-3 text-muted-foreground">
+                      {t.payment_method === "credito" && t.card_id ? (cardsById.get(t.card_id)?.name ?? "Cartão") : paymentMethodInfo(t.payment_method).label}
+                    </td>
+                    <td className="py-3 pr-3 text-muted-foreground">{formatDateBR(t.purchase_date)}</td>
+                    <td className="valor py-3 text-right text-[15px] font-semibold">{formatBRL(t.amount_cents)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </Section>
+
+        <Section title="Por cartão e forma de pagamento">
+          {sources.length === 0 && <p className="text-[15px] text-muted-foreground">Nada a somar com esses filtros.</p>}
+          <ul className="divide-y">
+            {sources.map(([key, cents]) => (
+              <li key={key}>
+                <Link
+                  href={key.startsWith("card:") ? `/faturas/${key.slice(5)}?mes=${month.slice(0, 7)}` : buildHref("/lancamentos", spWithMonth, { origem: key })}
+                  className="flex min-h-12 items-center justify-between gap-2 text-[15px] hover:underline"
+                >
+                  <span className="inline-flex min-w-0 items-center gap-2.5">
+                    {key.startsWith("card:") && (
+                      <span className="size-3 shrink-0 rounded-full" style={{ backgroundColor: cardsById.get(key.slice(5))?.color }} aria-hidden />
+                    )}
+                    <span className="truncate font-medium">{sourceName(key, cardsById)}</span>
                   </span>
-                  <span className="shrink-0 font-semibold tabular-nums">{formatBRL(t.amount_cents)}</span>
+                  <span className="valor shrink-0 font-semibold">{formatBRL(cents)}</span>
                 </Link>
               </li>
             ))}
-          </ol>
-        </section>
+          </ul>
+        </Section>
       </div>
     </>
   );

@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowDown, ArrowDownUp, ArrowUp, Copy, ListOrdered, Plus, SearchX } from "lucide-react";
-import { PageHeader } from "@/components/bufunfa/page-header";
+import { ArrowDown, ArrowDownUp, ArrowUp, ChevronRight, Copy, ListOrdered, Plus, SearchX, Upload } from "lucide-react";
 import { EmptyState } from "@/components/bufunfa/empty-state";
 import { FormAlert } from "@/components/bufunfa/form-alert";
 import { TransactionFilters } from "@/components/bufunfa/transaction-filters";
@@ -49,18 +48,22 @@ export default async function LancamentosPage({ searchParams }: { searchParams: 
   const totals = sumTransactions(transactions);
 
   const newButton = (
-    <Link href="/lancamentos/novo" className={buttonVariants()}>
+    <Link href="/lancamentos/novo" className={buttonVariants({ size: "lg" })}>
       <Plus aria-hidden /> Novo lançamento
+    </Link>
+  );
+  const importButton = (
+    <Link href="/importar" className={buttonVariants({ variant: "outline" })}>
+      <Upload aria-hidden /> Importar
     </Link>
   );
 
   return (
     <>
-      <PageHeader
-        title="Lançamentos"
-        description="A conta geral: tudo o que você gastou, em qualquer cartão, Pix, débito ou dinheiro."
-        actions={newButton}
-      />
+      <div className="mb-5 flex items-center justify-between gap-3 md:mb-6">
+        <h1 className="text-[28px] leading-tight font-bold tracking-tight">Lançamentos</h1>
+        {importButton}
+      </div>
 
       {sp.salvo && (
         <div className="mb-4">
@@ -83,13 +86,15 @@ export default async function LancamentosPage({ searchParams }: { searchParams: 
       {!onlyDuplicates && duplicates.length > 0 && (
         <Link
           href={buildHref("/lancamentos", sp, { situacao: "duplicados" })}
-          className="mb-4 flex items-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-sm text-amber-900 transition-colors hover:bg-amber-500/15 dark:text-amber-200"
+          className="mb-4 flex min-h-12 items-center gap-3 rounded-2xl border border-warning-border bg-warning-surface px-4 py-3 text-sm text-warning-foreground transition-colors hover:brightness-[0.98]"
         >
-          <Copy className="size-4 shrink-0" aria-hidden />
+          <Copy className="size-5 shrink-0 text-warning" aria-hidden />
           <span className="flex-1">
             {duplicates.length} lançamentos parecem duplicados (mesma data e valor).
           </span>
-          <span className="shrink-0 font-medium underline-offset-2 hover:underline">Revisar</span>
+          <span className="inline-flex shrink-0 items-center font-semibold">
+            Revisar <ChevronRight className="size-4" aria-hidden />
+          </span>
         </Link>
       )}
       {onlyDuplicates && (
@@ -101,12 +106,12 @@ export default async function LancamentosPage({ searchParams }: { searchParams: 
       )}
 
       <TransactionFilters action="/lancamentos" sp={sp} cards={cards} categories={categories} dateFilter allowDuplicates />
-      <TotalsRow {...totals} />
+      <TotalsRow count={transactions.length} {...totals} />
 
       {transactions.length > 1 && (
-        <nav aria-label="Ordenar lançamentos" className="mb-3 flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 inline-flex items-center gap-1 text-xs text-muted-foreground">
-            <ArrowDownUp className="size-3.5" aria-hidden /> Ordenar:
+        <nav aria-label="Ordenar lançamentos" className="mb-4 flex flex-wrap items-center gap-2">
+          <span className="mr-1 inline-flex items-center gap-1.5 text-[13px] text-muted-foreground">
+            <ArrowDownUp className="size-4" aria-hidden /> Ordenar:
           </span>
           {/* Cada botão tem duas ordens: clicar de novo no ativo inverte */}
           {SORT_TOGGLES.map((t) => {
@@ -121,8 +126,8 @@ export default async function LancamentosPage({ searchParams }: { searchParams: 
                 aria-current={active ? "true" : undefined}
                 title={active ? `Clique para ${SORT_OPTIONS.find((o) => o.value === next)?.label.toLowerCase()}` : undefined}
                 className={cn(
-                  "inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium transition-colors hover:bg-muted",
-                  active && "border-primary/50 bg-primary/10 text-primary hover:bg-primary/15",
+                  "inline-flex h-9 items-center gap-1 rounded-full border bg-card px-3.5 text-[13px] font-medium transition-colors hover:bg-muted",
+                  active && "border-primary bg-accent text-accent-foreground hover:bg-accent",
                 )}
               >
                 {active ? label : t.label}

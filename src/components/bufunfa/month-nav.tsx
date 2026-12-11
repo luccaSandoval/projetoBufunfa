@@ -13,24 +13,24 @@ type Props = {
 
 export function MonthNav({ month, hrefFor, subtitle }: Props) {
   return (
-    <div className="mb-4 flex items-center justify-between gap-2 rounded-xl border p-1.5">
+    <div className="mb-4 flex items-center justify-between gap-2 rounded-full border bg-card p-1">
       {month ? (
         <>
-          <Link href={hrefFor(addMonths(month, -1).slice(0, 7))} className={buttonVariants({ variant: "ghost", size: "icon" })} aria-label="Mês anterior">
+          <Link href={hrefFor(addMonths(month, -1).slice(0, 7))} className={buttonVariants({ variant: "ghost", size: "icon", className: "rounded-full" })} aria-label="Mês anterior">
             <ChevronLeft aria-hidden />
           </Link>
           <div className="text-center">
-            <p className="text-sm font-semibold first-letter:uppercase">{formatMonthBR(month)}</p>
+            <p className="text-[15px] font-semibold first-letter:uppercase">{formatMonthBR(month)}</p>
             {subtitle}
           </div>
-          <Link href={hrefFor(addMonths(month, 1).slice(0, 7))} className={buttonVariants({ variant: "ghost", size: "icon" })} aria-label="Próximo mês">
+          <Link href={hrefFor(addMonths(month, 1).slice(0, 7))} className={buttonVariants({ variant: "ghost", size: "icon", className: "rounded-full" })} aria-label="Próximo mês">
             <ChevronRight aria-hidden />
           </Link>
         </>
       ) : (
         <div className="flex w-full items-center justify-between px-2 py-1.5">
           <p className="text-sm font-semibold">Todos os meses</p>
-          <Link href={hrefFor(undefined)} className="text-xs text-primary hover:underline">
+          <Link href={hrefFor(undefined)} className="text-sm font-semibold text-primary hover:underline">
             voltar para o mês atual
           </Link>
         </div>

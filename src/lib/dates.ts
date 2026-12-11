@@ -110,3 +110,34 @@ export function statementDates(monthISO: string, closingDay: number, dueDay: num
   const closing = `${c.y}-${pad(c.m)}-${pad(Math.min(closingDay, daysInMonth(c.y, c.m)))}`;
   return { closing, due };
 }
+
+const WEEKDAYS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+
+/** "2026-12-10" → "10 de dezembro" */
+export function formatDayLongBR(dateISO: string): string {
+  const { m, d } = parts(dateISO);
+  return `${d} de ${MONTHS[m - 1]}`;
+}
+
+/** "2026-12-09" → "09 / dez" (coluna de data das listas) */
+export function formatDayShortBR(dateISO: string): { day: string; month: string } {
+  const { m, d } = parts(dateISO);
+  return { day: pad(d), month: MONTHS[m - 1].slice(0, 3) };
+}
+
+/** Cabeçalho de grupo por dia: "Hoje, 10 de dezembro", "Ontem, …" ou "Domingo, 7 de dezembro". */
+export function formatDayHeadingBR(dateISO: string, today = todayISO()): string {
+  const { y, m, d } = parts(dateISO);
+  const t = parts(today);
+  const diff = Math.round((Date.UTC(t.y, t.m - 1, t.d) - Date.UTC(y, m - 1, d)) / 86400000);
+  const label = diff === 0 ? "Hoje" : diff === 1 ? "Ontem" : WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+  const year = y !== t.y ? ` de ${y}` : "";
+  return `${label}, ${formatDayLongBR(dateISO)}${year}`;
+}
+
+/** Dias até uma data (0 = hoje; negativo = já passou). */
+export function daysUntil(dateISO: string, today = todayISO()): number {
+  const a = parts(today);
+  const b = parts(dateISO);
+  return Math.round((Date.UTC(b.y, b.m - 1, b.d) - Date.UTC(a.y, a.m - 1, a.d)) / 86400000);
+}

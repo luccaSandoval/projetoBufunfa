@@ -56,9 +56,8 @@ export function categoryIcon(name: string | null | undefined): LucideIcon {
   return (name && CATEGORY_ICONS[name]) || Tag;
 }
 
-/** Paleta sugerida para categorias e cartões. */
+/** Paleta sugerida para categorias e cartões (legível nos modos claro e escuro com .cat-chip). */
 export const COLOR_PALETTE = [
-  "#ef4444", "#f97316", "#eab308", "#22c55e", "#059669", "#06b6d4",
-  "#0ea5e9", "#3b82f6", "#6366f1", "#8b5cf6", "#ec4899", "#a16207",
-  "#64748b", "#111827",
+  "#059669", "#D97706", "#2563EB", "#7C3AED", "#DB2777",
+  "#0891B2", "#DC2626", "#4F46E5", "#65A30D", "#475569",
 ];

@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { ShieldAlert } from "lucide-react";
+import { Percent, TriangleAlert, Undo2 } from "lucide-react";
 import { CategoryIcon } from "@/components/bufunfa/category-badge";
 import { CategoryQuickSelect } from "@/components/bufunfa/category-quick-select";
-import { formatDateBR } from "@/lib/dates";
+import { formatDateBR, formatDayHeadingBR, formatDayShortBR } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
 import { paymentMethodInfo } from "@/lib/payment-methods";
 import { signedAmount, transactionTitle, type Card, type Category, type Transaction } from "@/lib/types";
@@ -11,6 +11,23 @@ import { cn } from "@/lib/utils";
 function sourceLabel(t: Transaction, cardsById: Map<string, Card>) {
   if (t.payment_method === "credito" && t.card_id) return cardsById.get(t.card_id)?.name ?? "Cartão";
   return paymentMethodInfo(t.payment_method).label;
+}
+
+/** Ícone da linha: estorno e taxa têm ícone próprio; os demais, o da categoria. */
+function RowIcon({ t, category }: { t: Transaction; category?: Category }) {
+  if (t.is_refund)
+    return (
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-success">
+        <Undo2 className="size-[18px]" aria-hidden />
+      </span>
+    );
+  if (t.is_fee)
+    return (
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+        <Percent className="size-[18px]" aria-hidden />
+      </span>
+    );
+  return <CategoryIcon color={category?.color} icon={category?.icon} />;
 }
 
 /**
@@ -23,6 +40,7 @@ export function TransactionRow({
   categories,
   source,
   showDate,
+  dateColumn,
 }: {
   t: Transaction;
   category?: Category;
@@ -30,39 +48,53 @@ export function TransactionRow({
   source: string;
   /** Mostra a data na linha (quando a lista não está agrupada por dia). */
   showDate?: boolean;
+  /** Data numa coluna à esquerda ("09 / dez"), como no detalhe da fatura. */
+  dateColumn?: boolean;
 }) {
   const amount = signedAmount(t);
+  const flagged = t.review_status !== "ok";
+  const day = formatDayShortBR(t.purchase_date);
   return (
-    <li className="relative flex items-center gap-3 px-3 py-3 transition-colors hover:bg-muted sm:px-4">
-      <CategoryIcon color={category?.color} icon={category?.icon} />
+    <li className={cn("relative flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/60", flagged && "bg-warning-surface hover:bg-warning-surface")}>
+      {dateColumn && (
+        <span className="w-9 shrink-0 text-center leading-tight" aria-hidden>
+          <span className="valor block text-[15px] font-semibold">{day.day}</span>
+          <span className="block text-xs text-muted-foreground">{day.month}</span>
+        </span>
+      )}
+      <RowIcon t={t} category={category} />
       <div className="min-w-0 flex-1">
-        <Link href={`/lancamentos/${t.id}`} className="block truncate text-sm font-medium after:absolute after:inset-0 after:content-['']">
+        <Link href={`/lancamentos/${t.id}`} className="block truncate text-[15px] font-medium after:absolute after:inset-0 after:content-['']">
           {transactionTitle(t)}
         </Link>
-        <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
+        <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px] text-muted-foreground">
+          {flagged && (
+            <span className="inline-flex items-center gap-1 font-semibold text-warning-foreground">
+              <TriangleAlert className="size-3.5" aria-hidden />
+              {t.review_status === "contestado" ? "Contestado" : "Não reconhecido"}
+            </span>
+          )}
           <CategoryQuickSelect transactionId={t.id} categoryId={t.category_id} categories={categories} className="relative z-10" />
           <span className="truncate">
-            {showDate && <>{formatDateBR(t.purchase_date)} · </>}
+            {(showDate || flagged) && !dateColumn && <>{formatDateBR(t.purchase_date)} · </>}
             {source}
-            {t.installment_number && (
-              <>
-                {" "}
-                · <span className="font-medium text-foreground">{t.installment_number}/{t.installment_total}</span>
-              </>
-            )}
+            {t.is_refund && <> · estorno</>}
             {t.is_fee && <> · taxa</>}
           </span>
         </div>
-        {t.review_status !== "ok" && (
-          <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-800 dark:text-amber-300">
-            <ShieldAlert className="size-3" aria-hidden />
-            {t.review_status === "contestado" ? "Contestado" : "Não reconheço"}
-          </p>
+      </div>
+      <div className="shrink-0 text-right">
+        <span className={cn("valor block text-[15px] font-semibold", amount < 0 && "text-success")}>
+          {amount < 0 ? `+ ${formatBRL(-amount)}` : formatBRL(amount)}
+        </span>
+        {t.installment_number && (
+          <span className="block text-xs text-muted-foreground">
+            parcela {t.installment_number}
+            {dateColumn ? " de " : "/"}
+            {t.installment_total}
+          </span>
         )}
       </div>
-      <span className={cn("shrink-0 text-sm font-semibold tabular-nums", amount < 0 && "text-primary")}>
-        {amount < 0 ? `− ${formatBRL(-amount)}` : formatBRL(amount)}
-      </span>
     </li>
   );
 }
@@ -76,55 +108,47 @@ export function TransactionList({
   cards,
   categories,
   groupByDate = true,
+  dateColumn,
 }: {
   transactions: Transaction[];
   cards: Card[];
   categories: Category[];
   groupByDate?: boolean;
+  /** Uma lista só, com a data numa coluna à esquerda (detalhe da fatura). */
+  dateColumn?: boolean;
 }) {
   const cardsById = new Map(cards.map((c) => [c.id, c]));
   const categoriesById = new Map(categories.map((c) => [c.id, c]));
-  const byDate = new Map<string, Transaction[]>();
-  for (const t of transactions) byDate.set(t.purchase_date, [...(byDate.get(t.purchase_date) ?? []), t]);
-  const count = (
-    <p className="text-center text-xs text-muted-foreground">
-      {transactions.length} {transactions.length === 1 ? "lançamento" : "lançamentos"}
-    </p>
+  const row = (t: Transaction, extra: { showDate?: boolean; dateColumn?: boolean } = {}) => (
+    <TransactionRow
+      key={t.id}
+      t={t}
+      category={t.category_id ? categoriesById.get(t.category_id) : undefined}
+      categories={categories}
+      source={sourceLabel(t, cardsById)}
+      {...extra}
+    />
   );
 
-  if (!groupByDate) {
+  if (!groupByDate || dateColumn) {
     return (
-      <div className="grid min-w-0 gap-4">
-        <ul className="min-w-0 divide-y overflow-hidden rounded-xl border">
-          {transactions.map((t) => (
-            <TransactionRow
-              key={t.id}
-              t={t}
-              category={t.category_id ? categoriesById.get(t.category_id) : undefined}
-              categories={categories}
-              source={sourceLabel(t, cardsById)}
-              showDate
-            />
-          ))}
-        </ul>
-        {count}
-      </div>
+      <ul className="min-w-0 divide-y overflow-hidden rounded-2xl border bg-card">
+        {transactions.map((t) => row(t, dateColumn ? { dateColumn: true } : { showDate: true }))}
+      </ul>
     );
   }
 
+  const byDate = new Map<string, Transaction[]>();
+  for (const t of transactions) byDate.set(t.purchase_date, [...(byDate.get(t.purchase_date) ?? []), t]);
+
   return (
-    <div className="grid min-w-0 gap-4">
+    <div className="grid min-w-0 gap-5">
       {[...byDate.entries()].map(([date, items]) => (
         <section key={date} className="min-w-0">
-          <h3 className="mb-1.5 px-1 text-xs font-medium text-muted-foreground">{formatDateBR(date)}</h3>
-          <ul className="divide-y overflow-hidden rounded-xl border">
-            {items.map((t) => (
-              <TransactionRow key={t.id} t={t} category={t.category_id ? categoriesById.get(t.category_id) : undefined} categories={categories} source={sourceLabel(t, cardsById)} />
-            ))}
-          </ul>
+          <h3 className="mb-2 px-1 text-[13px] font-semibold tracking-wide text-muted-foreground uppercase">{formatDayHeadingBR(date)}</h3>
+          <ul className="divide-y overflow-hidden rounded-2xl border bg-card">{items.map((t) => row(t))}</ul>
         </section>
       ))}
-      {count}
     </div>
   );
 }
@@ -140,19 +164,21 @@ export function sumTransactions(transactions: Transaction[]) {
   return { spent, refunds, net: spent - refunds };
 }
 
-export function TotalsRow({ spent, refunds, net }: { spent: number; refunds: number; net: number }) {
+/** Linha de resumo: quantidade de lançamentos e o total (com gastos e estornos embaixo). */
+export function TotalsRow({ count, spent, refunds, net }: { count: number; spent: number; refunds: number; net: number }) {
   return (
-    <div className="mb-4 grid grid-cols-3 gap-2">
-      {[
-        { label: "Gastos", value: formatBRL(spent) },
-        { label: "Estornos", value: refunds ? `− ${formatBRL(refunds)}` : formatBRL(0) },
-        { label: "Total", value: formatBRL(net), strong: true },
-      ].map((s) => (
-        <div key={s.label} className={cn("rounded-xl border p-3", s.strong && "border-primary/40 bg-primary/5")}>
-          <p className="text-xs text-muted-foreground">{s.label}</p>
-          <p className={cn("truncate text-sm font-semibold tabular-nums sm:text-base", s.strong && "text-primary")}>{s.value}</p>
-        </div>
-      ))}
+    <div className="mb-4 flex items-end justify-between gap-3 px-1">
+      <p className="text-[15px] font-medium text-muted-foreground">
+        {count} {count === 1 ? "lançamento" : "lançamentos"}
+      </p>
+      <div className="text-right">
+        <p className="valor text-lg font-bold">{formatBRL(net)}</p>
+        {refunds > 0 && (
+          <p className="valor text-xs text-muted-foreground">
+            {formatBRL(spent)} em gastos · <span className="text-success">− {formatBRL(refunds)}</span> em estornos
+          </p>
+        )}
+      </div>
     </div>
   );
 }

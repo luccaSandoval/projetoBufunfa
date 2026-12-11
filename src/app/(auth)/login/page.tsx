@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { FormAlert } from "@/components/bufunfa/form-alert";
 import { LoginForm } from "./login-form";
 
@@ -12,10 +11,7 @@ export default async function LoginPage({ searchParams }: Props) {
 
   return (
     <>
-      <div className="mb-6 text-center">
-        <h1 className="text-2xl font-semibold tracking-tight">Bem-vindo de volta</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Bora ver pra onde foi a bufunfa?</p>
-      </div>
+      <h1 className="sr-only">Entrar no Bufunfa</h1>
 
       <div className="grid gap-4">
         {confirme && (
@@ -24,13 +20,6 @@ export default async function LoginPage({ searchParams }: Props) {
         {erro && <FormAlert>Não foi possível concluir o login. Tente novamente.</FormAlert>}
         <LoginForm next={next} />
       </div>
-
-      <p className="mt-6 text-center text-sm text-muted-foreground">
-        Ainda não tem conta?{" "}
-        <Link href="/cadastro" className="font-medium text-primary hover:underline">
-          Criar conta grátis
-        </Link>
-      </p>
     </>
   );
 }

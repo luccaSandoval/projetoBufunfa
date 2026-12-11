@@ -12,7 +12,7 @@ export function DeleteCategoryButton({ categoryId }: { categoryId: string }) {
         if (!confirm("Excluir esta categoria? Os lançamentos dela ficam como \"Sem categoria\".")) e.preventDefault();
       }}
     >
-      <Button type="submit" variant="destructive" className="h-10 w-full justify-start">
+      <Button type="submit" variant="destructive" size="lg" className="w-full justify-start">
         <Trash2 aria-hidden /> Excluir categoria
       </Button>
     </form>

@@ -1,36 +1,39 @@
-import { createElement } from "react";
+import { createElement, type CSSProperties } from "react";
 import { categoryIcon } from "@/lib/category-icons";
 import { cn } from "@/lib/utils";
 
 type Props = { name?: string | null; color?: string | null; icon?: string | null; className?: string };
 
+const FALLBACK = "#64748b";
+
+/** Variável --cat usada pela utilidade .cat-chip (fundo e texto legíveis nos dois modos). */
+export function catStyle(color?: string | null): CSSProperties {
+  return { "--cat": color ?? FALLBACK } as CSSProperties;
+}
+
 /** Ícone de categoria pelo nome salvo no banco (componente estático do Lucide). */
-function CategoryGlyph({ icon, className }: { icon?: string | null; className?: string }) {
+export function CategoryGlyph({ icon, className }: { icon?: string | null; className?: string }) {
   return createElement(categoryIcon(icon), { className, "aria-hidden": true });
 }
 
-/** Ícone colorido da categoria + nome. */
+/** Chip da categoria: ícone + nome, na cor da categoria. */
 export function CategoryBadge({ name, color, icon, className }: Props) {
-  const c = color ?? "#64748b";
   return (
-    <span className={cn("inline-flex items-center gap-1.5 text-xs font-medium", className)}>
-      <span className="flex size-5 items-center justify-center rounded-md" style={{ backgroundColor: `${c}22`, color: c }}>
-        <CategoryGlyph icon={icon} className="size-3" />
-      </span>
-      {name ?? "Sem categoria"}
+    <span
+      className={cn("cat-chip inline-flex max-w-full items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold", className)}
+      style={catStyle(color)}
+    >
+      <CategoryGlyph icon={icon} className="size-3.5 shrink-0" />
+      <span className="truncate">{name ?? "Sem categoria"}</span>
     </span>
   );
 }
 
-/** Só o ícone, maior, para listas. */
+/** Só o ícone, num quadrado na cor da categoria, para listas. */
 export function CategoryIcon({ color, icon, className }: Omit<Props, "name">) {
-  const c = color ?? "#64748b";
   return (
-    <span
-      className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg", className)}
-      style={{ backgroundColor: `${c}22`, color: c }}
-    >
-      <CategoryGlyph icon={icon} className="size-4" />
+    <span className={cn("cat-chip flex size-10 shrink-0 items-center justify-center rounded-xl", className)} style={catStyle(color)}>
+      <CategoryGlyph icon={icon} className="size-[18px]" />
     </span>
   );
 }

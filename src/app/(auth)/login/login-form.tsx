@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { LoaderCircle, LogIn } from "lucide-react";
+import { LoaderCircle, Lock, LogIn, Mail } from "lucide-react";
 import { login } from "@/lib/auth/actions";
 import { FormField } from "@/components/bufunfa/form-field";
 import { FormAlert } from "@/components/bufunfa/form-alert";
@@ -17,6 +17,7 @@ export function LoginForm({ next }: { next?: string }) {
       <FormField
         name="email"
         label="E-mail"
+        icon={Mail}
         type="email"
         autoComplete="email"
         inputMode="email"
@@ -28,12 +29,13 @@ export function LoginForm({ next }: { next?: string }) {
       <FormField
         name="password"
         label="Senha"
+        icon={Lock}
         type="password"
         autoComplete="current-password"
         errors={state?.fieldErrors?.password}
         required
       />
-      <Button type="submit" size="lg" className="h-10" disabled={pending}>
+      <Button type="submit" size="xl" className="mt-2" disabled={pending}>
         {pending ? <LoaderCircle className="animate-spin" aria-hidden /> : <LogIn aria-hidden />}
         {pending ? "Entrando..." : "Entrar"}
       </Button>

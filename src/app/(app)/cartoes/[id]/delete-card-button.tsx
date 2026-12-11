@@ -17,7 +17,7 @@ export function DeleteCardButton({ cardId }: { cardId: string }) {
       className="grid gap-2"
     >
       {state?.error && <FormAlert>{state.error}</FormAlert>}
-      <Button type="submit" variant="destructive" className="h-10 w-full justify-start" disabled={pending}>
+      <Button type="submit" variant="destructive" size="lg" className="w-full justify-start" disabled={pending}>
         <Trash2 aria-hidden /> Excluir cartão
       </Button>
     </form>

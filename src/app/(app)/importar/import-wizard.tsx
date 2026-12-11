@@ -4,23 +4,27 @@ import { useMemo, useState, useTransition } from "react";
 import {
   ArrowLeft,
   CheckCheck,
+  ChevronDown,
   CreditCard,
   Landmark,
   Copy,
   FileText,
-  FileUp,
   KeyRound,
   Loader2,
-  ReceiptText,
+  Lock,
   RotateCcw,
+  ShieldCheck,
   Sparkles,
   TriangleAlert,
+  Upload,
   X,
 } from "lucide-react";
 import { MascotLoader } from "@/components/bufunfa/mascot-loader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { StickyFooter } from "@/components/bufunfa/page-header";
 import { CategoryPicker } from "@/components/bufunfa/category-picker";
 import { Picker } from "@/components/bufunfa/picker";
 import { FormAlert } from "@/components/bufunfa/form-alert";
@@ -130,6 +134,8 @@ export function ImportWizard({ cards, categories, rules, today }: { cards: Card[
   const [rows, setRows] = useState<Row[]>([]);
   const [existing, setExisting] = useState<ExistingItem[]>([]);
   const [learn, setLearn] = useState(true);
+  // conferência: todos os itens ou só os sem categoria
+  const [view, setView] = useState<"todos" | "sem">("todos");
   const [saving, startSaving] = useTransition();
 
   const card = cards.find((c) => c.id === cardId) ?? cards[0];
@@ -337,7 +343,7 @@ export function ImportWizard({ cards, categories, rules, today }: { cards: Card[
   // Passo 1: escolher cartão, mês e arquivo
   // -------------------------------------------------------------------------
   const kindSwitch = (
-    <div role="radiogroup" aria-label="O que você vai importar" className="grid grid-cols-2 gap-1 rounded-full border bg-muted/50 p-1 sm:w-fit">
+    <div role="radiogroup" aria-label="O que você vai importar" className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
       {(
         [
           { value: "card", label: "Fatura do cartão", icon: CreditCard },
@@ -354,8 +360,8 @@ export function ImportWizard({ cards, categories, rules, today }: { cards: Card[
             setError(null);
           }}
           className={cn(
-            "inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground",
-            kind === value && "bg-background text-foreground shadow-sm",
+            "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground",
+            kind === value && "bg-card text-foreground shadow-sm dark:shadow-none",
           )}
         >
           <Icon className="size-4" aria-hidden /> {label}
@@ -374,7 +380,7 @@ export function ImportWizard({ cards, categories, rules, today }: { cards: Card[
   ) : (
     <div className="grid gap-4 sm:grid-cols-2">
       <div className="grid gap-1.5">
-        <Label htmlFor="card">Cartão</Label>
+        <Label htmlFor="card">Para qual cartão?</Label>
         <Picker
           id="card"
           value={cardId}
@@ -384,25 +390,29 @@ export function ImportWizard({ cards, categories, rules, today }: { cards: Card[
       </div>
       <div className="grid gap-1.5">
         <Label htmlFor="month">Mês da fatura (vencimento)</Label>
-        <Input id="month" type="month" value={month} onChange={(e) => changeMonth(e.target.value)} className="h-10" />
+        <Input id="month" type="month" value={month} onChange={(e) => changeMonth(e.target.value)} />
       </div>
     </div>
   );
 
   if (step === "upload") {
+    const isPdf = Boolean(file && detectSource(file) === "pdf");
     return (
-      <div className="grid max-w-2xl gap-5">
+      <div className="mx-auto grid w-full max-w-2xl gap-5">
+        <Steps current={1} />
         {kindSwitch}
         {error && <FormAlert>{error}</FormAlert>}
         {cardAndMonth}
         {isAccount && (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-[15px] text-muted-foreground">
             Só as <strong className="text-foreground">saídas</strong> viram lançamentos (Pix, débito, boletos…). Entradas, aplicações/resgates e
             pagamentos de fatura ficam de fora.
           </p>
         )}
         <div className="grid gap-1.5">
-          <Label htmlFor="file">{isAccount ? "Arquivo do extrato" : "Arquivo da fatura"}</Label>
+          <Label htmlFor="file" className="sr-only">
+            {isAccount ? "Arquivo do extrato" : "Arquivo da fatura"}
+          </Label>
           {/* Arrastar e soltar também troca o arquivo */}
           <div
             onDragOver={(e) => {
@@ -416,47 +426,58 @@ export function ImportWizard({ cards, categories, rules, today }: { cards: Card[
               const dropped = e.dataTransfer.files?.[0];
               if (dropped) pickFile(dropped);
             }}
-            className={cn("rounded-xl transition-colors", dragging && "bg-primary/5 ring-2 ring-primary/40")}
+            className={cn("rounded-2xl transition-colors", dragging && "bg-accent ring-2 ring-primary/50")}
           >
             {file ? (
-              <div className="flex items-center gap-3 rounded-xl border p-3">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-                  <FileText className="size-5" aria-hidden />
+              <div className="flex items-center gap-3 rounded-2xl border bg-card p-4">
+                <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground">
+                  <FileText className="size-6" aria-hidden />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium" title={file.name}>
+                  <p className="truncate text-[15px] font-semibold" title={file.name}>
                     {file.name}
                   </p>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
                     {(detectSource(file) ?? "arquivo").toUpperCase()} · {file.size < 1024 * 1024 ? `${Math.max(1, Math.round(file.size / 1024))} KB` : `${(file.size / 1024 / 1024).toFixed(1)} MB`}
+                    {needsPassword && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-warning-surface px-2 py-0.5 text-xs font-semibold text-warning-foreground">
+                        <Lock className="size-3" aria-hidden /> Com senha
+                      </span>
+                    )}
                   </p>
                 </div>
                 <label
                   htmlFor="file"
-                  className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors hover:bg-muted"
+                  className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-sm font-medium transition-colors hover:bg-muted"
                 >
-                  <RotateCcw className="size-3.5" aria-hidden /> Trocar
+                  <RotateCcw className="size-4" aria-hidden /> Trocar
                 </label>
                 <button
                   type="button"
                   onClick={() => pickFile(null)}
-                  className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  className="flex size-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                   aria-label="Remover arquivo"
                 >
-                  <X className="size-4" aria-hidden />
+                  <X className="size-5" aria-hidden />
                 </button>
               </div>
             ) : (
-              <label
-                htmlFor="file"
-                className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border border-dashed px-4 py-8 text-center transition-colors hover:bg-muted"
-              >
-                <FileUp className="size-8 text-primary" aria-hidden />
-                <span className="text-sm font-medium">Toque para escolher ou arraste o PDF, CSV ou OFX</span>
-                <span className="text-xs text-muted-foreground">
+              <div className="flex flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-primary/50 bg-card px-5 py-10 text-center">
+                <span className="mb-2 flex size-14 items-center justify-center rounded-2xl bg-accent text-accent-foreground">
+                  <Upload className="size-7" aria-hidden />
+                </span>
+                <span className="text-lg font-semibold">Escolha a fatura ou o extrato</span>
+                <span className="text-[15px] text-muted-foreground">PDF (até com senha), CSV ou OFX</span>
+                <span className="text-[13px] text-muted-foreground">
                   {isAccount ? "Baixe o extrato da conta corrente no app ou site do banco." : "Baixe a fatura no app ou site do seu banco. Funciona com qualquer banco."}
                 </span>
-              </label>
+                <label
+                  htmlFor="file"
+                  className="mt-3 inline-flex h-12 cursor-pointer items-center gap-2 rounded-lg bg-primary px-5 text-[15px] font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+                >
+                  Escolher arquivo
+                </label>
+              </div>
             )}
           </div>
           <input
@@ -472,7 +493,7 @@ export function ImportWizard({ cards, categories, rules, today }: { cards: Card[
           />
         </div>
 
-        {(needsPassword || (file && detectSource(file) === "pdf")) && (
+        {(needsPassword || isPdf) && (
           <div className="grid gap-1.5">
             <Label htmlFor="pdf-password">
               <KeyRound className="size-4" aria-hidden /> Senha do PDF {needsPassword ? "" : "(se tiver)"}
@@ -485,18 +506,25 @@ export function ImportWizard({ cards, categories, rules, today }: { cards: Card[
               onChange={(e) => setPassword(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && readFile()}
               placeholder="Ex.: 5 primeiros dígitos do CPF"
-              className="h-10"
               aria-invalid={needsPassword || undefined}
             />
-            <p className="text-xs text-muted-foreground">A senha é usada só para abrir o arquivo aqui no seu aparelho. Ela não é enviada nem guardada.</p>
+            <p className="text-[13px] text-muted-foreground">Costuma ser parte do seu CPF. A senha não é salva nem enviada.</p>
           </div>
         )}
 
-        <Button onClick={readFile} disabled={reading || !file || (!isAccount && !card)} className="h-10 w-full sm:w-fit">
-          {reading ? <Loader2 className="animate-spin" aria-hidden /> : <FileText aria-hidden />}
-          {reading ? "Lendo..." : isAccount ? "Ler extrato" : "Ler fatura"}
-        </Button>
-        {reading && <MascotLoader variant="inline" label={isAccount ? "Lendo o extrato" : "Lendo a fatura"} />}
+        {reading && <MascotLoader variant="inline" label={isAccount ? "Lendo o extrato…" : "Lendo a fatura…"} />}
+
+        <p className="flex items-start gap-2.5 rounded-2xl bg-muted px-4 py-3 text-[13px] text-muted-foreground">
+          <ShieldCheck className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
+          O arquivo é lido aqui no seu aparelho e não fica guardado. Só os lançamentos que você confirmar são salvos.
+        </p>
+
+        <StickyFooter>
+          <Button onClick={readFile} disabled={reading || !file || (!isAccount && !card)} size="xl" className="md:w-auto md:min-w-56">
+            {reading ? <Loader2 className="animate-spin" aria-hidden /> : <FileText aria-hidden />}
+            {reading ? "Lendo..." : "Ler arquivo"}
+          </Button>
+        </StickyFooter>
       </div>
     );
   }
@@ -506,9 +534,14 @@ export function ImportWizard({ cards, categories, rules, today }: { cards: Card[
   // -------------------------------------------------------------------------
   const statementTotal = result?.statementTotalCents ?? null;
   const totalMatches = statementTotal !== null && Math.abs(allRowsTotal - statementTotal) <= 1;
+  const fromRules = rows.filter((r) => r.fromRule && r.categoryId).length;
+  const uncategorized = rows.filter((r) => !r.categoryId).length;
+  const visible = view === "sem" ? rows.filter((r) => !r.categoryId) : rows;
 
   return (
-    <div className="grid gap-5 pb-40 md:pb-24">
+    <div className="mx-auto grid w-full max-w-3xl gap-5 pb-44 md:pb-28">
+      <Steps current={saving ? 3 : 2} />
+
       <div className="flex flex-wrap items-center gap-2">
         <Button
           variant="ghost"
@@ -516,11 +549,10 @@ export function ImportWizard({ cards, categories, rules, today }: { cards: Card[
             reset();
             pickFile(null);
           }}
-          className="h-9"
         >
           <ArrowLeft aria-hidden /> Trocar arquivo
         </Button>
-        <p className="text-sm text-muted-foreground">
+        <p className="min-w-0 truncate text-[13px] text-muted-foreground">
           {isAccount ? "Extrato da conta" : "Fatura do cartão"} · {file?.name} · {source?.toUpperCase()}
           {result?.bank && <> · {result.bank}</>}
         </p>
@@ -530,34 +562,44 @@ export function ImportWizard({ cards, categories, rules, today }: { cards: Card[
       {cardAndMonth}
 
       {/* Resumo da leitura */}
-      <div className="grid gap-2 sm:grid-cols-3">
-        <div className="rounded-xl border p-3">
-          <p className="text-xs text-muted-foreground">Encontrados</p>
-          <p className="text-base font-semibold">{rows.length} lançamentos</p>
-        </div>
-        <div className="rounded-xl border p-3">
-          <p className="text-xs text-muted-foreground">Soma do que foi lido</p>
-          <p className="text-base font-semibold tabular-nums">{formatBRL(allRowsTotal)}</p>
-        </div>
-        {isAccount ? (
-          <div className="rounded-xl border p-3">
-            <p className="text-xs text-muted-foreground">Período</p>
-            <p className="text-base font-semibold">
-              {rows.length ? `${formatDateBR(rows[0].date)} a ${formatDateBR(rows[rows.length - 1].date)}` : "—"}
+      <section className="rounded-2xl border bg-card p-5">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-lg font-semibold">
+              {rows.length} {rows.length === 1 ? "item encontrado" : "itens encontrados"}
             </p>
+            {isAccount && rows.length > 0 && (
+              <p className="text-[13px] text-muted-foreground">
+                {formatDateBR(rows[0].date)} a {formatDateBR(rows[rows.length - 1].date)}
+              </p>
+            )}
           </div>
-        ) : (
-        <div className={cn("rounded-xl border p-3", statementTotal !== null && (totalMatches ? "border-primary/40 bg-primary/5" : "border-amber-500/40 bg-amber-500/5"))}>
-          <p className="text-xs text-muted-foreground">Total informado na fatura</p>
-          <p className="text-base font-semibold tabular-nums">{statementTotal !== null ? formatBRL(statementTotal) : "não encontrado"}</p>
-          {statementTotal !== null && (
-            <p className={cn("text-xs", totalMatches ? "text-primary" : "text-amber-600 dark:text-amber-400")}>
-              {totalMatches ? "Bateu certinho!" : `Diferença de ${formatBRL(Math.abs(allRowsTotal - statementTotal))} (pode incluir saldo anterior ou encargos)`}
-            </p>
-          )}
+          <p className="valor text-2xl font-bold tracking-tight">{formatBRL(allRowsTotal)}</p>
         </div>
+        {rows.length > 0 && (
+          <p className="mt-3 flex items-start gap-2 text-[13px] text-muted-foreground">
+            <Sparkles className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+            <span>
+              {fromRules > 0
+                ? `${fromRules} ${fromRules === 1 ? "já veio categorizado" : "já vieram categorizados"} pelas suas regras.`
+                : "Categorias sugeridas pelo nome de cada estabelecimento."}{" "}
+              {uncategorized > 0 ? `Faltam ${uncategorized}.` : "Nenhum ficou sem categoria."}
+            </span>
+          </p>
         )}
-      </div>
+        {!isAccount && (
+          <p
+            className={cn(
+              "mt-2 text-[13px] font-medium",
+              statementTotal === null ? "text-muted-foreground" : totalMatches ? "text-success" : "text-warning-foreground dark:text-warning",
+            )}
+          >
+            Total informado na fatura: {statementTotal !== null ? <span className="valor">{formatBRL(statementTotal)}</span> : "não encontrado"}
+            {statementTotal !== null &&
+              (totalMatches ? " · bateu certinho!" : ` · diferença de ${formatBRL(Math.abs(allRowsTotal - statementTotal))} (pode incluir saldo anterior ou encargos)`)}
+          </p>
+        )}
+      </section>
 
       {(result?.warnings.length ?? 0) > 0 && (
         <FormAlert variant="info">
@@ -575,78 +617,79 @@ export function ImportWizard({ cards, categories, rules, today }: { cards: Card[
       )}
 
       {rows.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => setRows((p) => p.map((r) => ({ ...r, include: true })))}>
-            <CheckCheck aria-hidden /> Marcar todos
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => setRows((p) => p.map((r) => ({ ...r, include: !duplicates.has(r.key) })))}>
-            <Copy aria-hidden /> Desmarcar duplicados
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => setRows((p) => p.map((r) => ({ ...r, include: false })))}>
-            <RotateCcw aria-hidden /> Desmarcar todos
-          </Button>
-        </div>
+        <>
+          <div role="tablist" aria-label="Quais itens mostrar" className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
+            {(
+              [
+                ["todos", `Todos · ${rows.length}`],
+                ["sem", `Sem categoria · ${uncategorized}`],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                role="tab"
+                aria-selected={view === value}
+                onClick={() => setView(value)}
+                className={cn(
+                  "min-h-11 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors",
+                  view === value && "bg-card text-foreground shadow-sm dark:shadow-none",
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:px-0">
+            <Button variant="outline" size="sm" className="shrink-0" onClick={() => setRows((p) => p.map((r) => ({ ...r, include: true })))}>
+              <CheckCheck aria-hidden /> Marcar todos
+            </Button>
+            <Button variant="outline" size="sm" className="shrink-0" onClick={() => setRows((p) => p.map((r) => ({ ...r, include: !duplicates.has(r.key) })))}>
+              <Copy aria-hidden /> Desmarcar duplicados
+            </Button>
+            <Button variant="outline" size="sm" className="shrink-0" onClick={() => setRows((p) => p.map((r) => ({ ...r, include: false })))}>
+              <RotateCcw aria-hidden /> Desmarcar todos
+            </Button>
+          </div>
+        </>
       )}
 
-      <ul className="grid gap-2">
-        {rows.map((r) => {
+      <ul className="divide-y overflow-hidden rounded-2xl border bg-card">
+        {visible.map((r) => {
           const dup = duplicates.has(r.key);
+          const renamed = r.displayName.trim() && r.displayName.trim() !== r.description;
+          const cents = parseBRLToCents(r.amount);
           return (
-            <li key={r.key} className={cn("rounded-xl border p-3 transition-opacity", !r.include && "opacity-55")}>
+            <li key={r.key} className={cn("px-4 py-3.5 transition-opacity", !r.categoryId && "bg-warning-surface", !r.include && "opacity-60")}>
               <div className="flex items-start gap-3">
                 <input
                   type="checkbox"
                   checked={r.include}
                   onChange={(e) => updateRow(r.key, { include: e.target.checked })}
-                  className="mt-2.5 size-4 shrink-0 accent-primary"
+                  className="mt-0.5 size-5 shrink-0 cursor-pointer rounded accent-[var(--primary)]"
                   aria-label={`Importar ${r.description}`}
                 />
-                <div className="grid min-w-0 flex-1 gap-2">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <p className="min-w-0 truncate text-sm font-medium" title={r.description}>
-                      {r.description}
+                <div className="grid min-w-0 flex-1 gap-1.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="min-w-0 truncate text-[15px] font-medium" title={r.description}>
+                      {renamed ? r.displayName : r.description}
                     </p>
-                    {r.installmentNumber && (
-                      <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium">
-                        parcela {r.installmentNumber}/{r.installmentTotal}
-                      </span>
-                    )}
-                    {r.uncheckedReason && (
-                      <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">{r.uncheckedReason}</span>
-                    )}
-                    {dup && <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400">já lançado?</span>}
-                    {r.fromRule && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
-                        <Sparkles className="size-3" aria-hidden /> regra sua
-                      </span>
-                    )}
+                    <span className={cn("valor shrink-0 text-[15px] font-semibold", r.isRefund && "text-success")}>
+                      {cents ? `${r.isRefund ? "+ " : ""}${formatBRL(cents)}` : r.amount}
+                    </span>
                   </div>
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-[9.5rem_8rem_1fr_1fr]">
-                    <Input
-                      type="date"
-                      value={r.date}
-                      onChange={(e) => updateRow(r.key, { date: e.target.value })}
-                      className="h-9"
-                      aria-label="Data da compra"
-                    />
-                    <Input
-                      inputMode="decimal"
-                      value={r.amount}
-                      onChange={(e) => updateRow(r.key, { amount: e.target.value })}
-                      className={cn("h-9 text-right tabular-nums", r.isRefund && "text-primary")}
-                      aria-label="Valor"
-                      aria-invalid={!(parseBRLToCents(r.amount)! > 0) || undefined}
-                    />
-                    <Input
-                      value={r.displayName}
-                      onChange={(e) => updateRow(r.key, { displayName: e.target.value })}
-                      placeholder="Nome amigável (opcional)"
-                      className="col-span-2 h-9 sm:col-span-1"
-                      aria-label="Nome amigável"
-                    />
-                    <div className="col-span-2 sm:col-span-1">
+                  <p className="truncate text-[13px] text-muted-foreground">
+                    {r.date ? formatDateBR(r.date) : "sem data"}
+                    {renamed && <> · era “{r.description}”</>}
+                    {r.installmentNumber && <> · parcela {r.installmentNumber}/{r.installmentTotal}</>}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="inline-flex items-center gap-1">
+                      {r.fromRule && r.categoryId === r.suggestedCategoryId && r.categoryId && (
+                        <Sparkles className="size-3.5 text-primary" aria-label="Categoria vinda de uma regra sua" />
+                      )}
                       <CategoryPicker
-                        size="sm"
+                        variant="pill"
                         categories={allCategories}
                         value={r.categoryId}
                         onValueChange={(next) => updateRow(r.key, { categoryId: next })}
@@ -658,37 +701,73 @@ export function ImportWizard({ cards, categories, rules, today }: { cards: Card[
                         }
                         aria-label="Categoria"
                       />
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-                    {isAccount ? (
-                      <span className="inline-flex items-center gap-1.5">
-                        Forma:
-                        <Picker
-                          variant="pill"
-                          value={r.paymentMethod}
-                          onValueChange={(next) => updateRow(r.key, { paymentMethod: next as PaymentMethod })}
-                          aria-label="Forma de pagamento"
-                          className="bg-background"
-                          options={ACCOUNT_METHODS.map((p) => ({ value: p.value, label: p.label, icon: p.icon }))}
-                        />
-                      </span>
-                    ) : (
-                    <label className="inline-flex items-center gap-1.5">
-                      <input type="checkbox" checked={r.isRefund} onChange={(e) => updateRow(r.key, { isRefund: e.target.checked })} className="accent-primary" />
-                      Estorno / crédito
-                    </label>
+                    </span>
+                    {r.uncheckedReason && (
+                      <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">{r.uncheckedReason}</span>
                     )}
-                    <label className="inline-flex items-center gap-1.5">
-                      <input type="checkbox" checked={r.isFee} onChange={(e) => updateRow(r.key, { isFee: e.target.checked })} className="accent-primary" />
-                      Taxa / encargo
-                    </label>
+                    {dup && (
+                      <span className="rounded-full bg-warning-surface px-2.5 py-1 text-xs font-semibold text-warning-foreground ring-1 ring-warning-border">
+                        já lançado?
+                      </span>
+                    )}
                   </div>
+
+                  {/* Ajustes da linha */}
+                  <details className="group">
+                    <summary className="inline-flex min-h-9 cursor-pointer list-none items-center gap-1 text-[13px] font-semibold text-primary [&::-webkit-details-marker]:hidden">
+                      Editar detalhes <ChevronDown className="size-4 transition-transform group-open:rotate-180" aria-hidden />
+                    </summary>
+                    <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-[10rem_8rem_1fr]">
+                      <Input type="date" value={r.date} onChange={(e) => updateRow(r.key, { date: e.target.value })} className="h-11" aria-label="Data da compra" />
+                      <Input
+                        inputMode="decimal"
+                        value={r.amount}
+                        onChange={(e) => updateRow(r.key, { amount: e.target.value })}
+                        className={cn("valor h-11 text-right", r.isRefund && "text-success")}
+                        aria-label="Valor"
+                        aria-invalid={!(parseBRLToCents(r.amount)! > 0) || undefined}
+                      />
+                      <Input
+                        value={r.displayName}
+                        onChange={(e) => updateRow(r.key, { displayName: e.target.value })}
+                        placeholder="Nome amigável (opcional)"
+                        className="col-span-2 h-11 sm:col-span-1"
+                        aria-label="Nome amigável"
+                      />
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px]">
+                      {isAccount ? (
+                        <span className="inline-flex items-center gap-1.5">
+                          Forma:
+                          <Picker
+                            variant="pill"
+                            value={r.paymentMethod}
+                            onValueChange={(next) => updateRow(r.key, { paymentMethod: next as PaymentMethod })}
+                            aria-label="Forma de pagamento"
+                            className="bg-card"
+                            options={ACCOUNT_METHODS.map((p) => ({ value: p.value, label: p.label, icon: p.icon }))}
+                          />
+                        </span>
+                      ) : (
+                        <label className="inline-flex min-h-9 items-center gap-2">
+                          <input type="checkbox" checked={r.isRefund} onChange={(e) => updateRow(r.key, { isRefund: e.target.checked })} className="size-4 accent-[var(--primary)]" />
+                          Estorno / crédito
+                        </label>
+                      )}
+                      <label className="inline-flex min-h-9 items-center gap-2">
+                        <input type="checkbox" checked={r.isFee} onChange={(e) => updateRow(r.key, { isFee: e.target.checked })} className="size-4 accent-[var(--primary)]" />
+                        Taxa / encargo
+                      </label>
+                    </div>
+                  </details>
                 </div>
               </div>
             </li>
           );
         })}
+        {view === "sem" && visible.length === 0 && rows.length > 0 && (
+          <li className="px-4 py-6 text-center text-[15px] text-muted-foreground">Todos os itens já têm categoria.</li>
+        )}
       </ul>
 
       {rows.length === 0 && (
@@ -699,9 +778,18 @@ export function ImportWizard({ cards, categories, rules, today }: { cards: Card[
         </FormAlert>
       )}
 
+      <div className="flex items-start gap-3 rounded-2xl border bg-card p-4">
+        <Sparkles className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
+        <label htmlFor="learn" className="min-w-0 flex-1 cursor-pointer text-[13px] text-muted-foreground">
+          <span className="block text-[15px] font-medium text-foreground">Lembrar nomes e categorias que eu mudar</span>
+          Mudou a categoria de um estabelecimento? O Bufunfa aprende e usa nas próximas importações.
+        </label>
+        <Switch id="learn" checked={learn} onCheckedChange={setLearn} />
+      </div>
+
       {rawText !== null && (
-        <details className="rounded-xl border">
-          <summary className="cursor-pointer px-4 py-3 text-sm font-medium">Ver o texto extraído do PDF</summary>
+        <details className="rounded-2xl border bg-card">
+          <summary className="cursor-pointer px-4 py-3.5 text-sm font-medium">Ver o texto extraído do PDF</summary>
           <textarea
             readOnly
             value={rawText}
@@ -712,24 +800,38 @@ export function ImportWizard({ cards, categories, rules, today }: { cards: Card[
       )}
 
       {/* Barra fixa de confirmação */}
-      <div className="fixed inset-x-0 bottom-16 z-20 border-t bg-background/95 px-4 py-3 backdrop-blur md:bottom-0 md:left-60">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3">
-          <label className="inline-flex items-center gap-2 text-xs text-muted-foreground">
-            <input type="checkbox" checked={learn} onChange={(e) => setLearn(e.target.checked)} className="accent-primary" />
-            Lembrar nomes e categorias que eu mudar
-          </label>
-          <div className="flex items-center gap-3">
-            <p className="text-sm">
-              <span className="text-muted-foreground">{selected.length} itens · </span>
-              <span className="font-semibold tabular-nums">{formatBRL(totalCents)}</span>
-            </p>
-            <Button onClick={save} disabled={saving || selected.length === 0} className="h-10">
-              {saving ? <Loader2 className="animate-spin" aria-hidden /> : <ReceiptText aria-hidden />}
-              {saving ? "Importando..." : isAccount ? `Importar ${selected.length} lançamentos` : `Importar para ${formatMonthBR(refMonth)}`}
-            </Button>
-          </div>
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-card px-4 pt-3 pb-[calc(1.75rem+env(safe-area-inset-bottom))] md:left-[248px] md:pb-4">
+        <div className="mx-auto flex max-w-3xl flex-col gap-2 md:flex-row md:items-center md:justify-between">
+          <p className="text-center text-[13px] text-muted-foreground md:text-left">
+            {selected.length} {selected.length === 1 ? "marcado" : "marcados"} · <span className="valor font-semibold text-foreground">{formatBRL(totalCents)}</span>
+            {!isAccount && <> · fatura de {formatMonthBR(refMonth)}</>}
+          </p>
+          <Button onClick={save} disabled={saving || selected.length === 0} size="xl" className="md:w-auto md:min-w-64">
+            {saving ? <Loader2 className="animate-spin" aria-hidden /> : null}
+            {saving ? "Salvando..." : `Salvar ${selected.length} ${selected.length === 1 ? "lançamento" : "lançamentos"}`}
+          </Button>
         </div>
       </div>
     </div>
+  );
+}
+
+/** Etapas no topo: 1. Arquivo, 2. Conferir, 3. Salvar. */
+function Steps({ current }: { current: 1 | 2 | 3 }) {
+  const steps = ["Arquivo", "Conferir", "Salvar"];
+  return (
+    <ol className="grid grid-cols-3 gap-2" aria-label="Etapas da importação">
+      {steps.map((label, i) => {
+        const n = i + 1;
+        return (
+          <li key={label} aria-current={n === current ? "step" : undefined}>
+            <span className={cn("block h-1.5 rounded-full", n <= current ? "bg-primary" : "bg-muted")} />
+            <span className={cn("mt-1.5 block text-xs font-semibold", n === current ? "text-foreground" : "text-muted-foreground")}>
+              {n}. {label}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }

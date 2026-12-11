@@ -2,7 +2,7 @@
 
 import { startTransition, useActionState, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowDownLeft, ArrowUpRight, CircleCheck, Copy, Info, Layers, ShieldAlert, ShieldQuestion } from "lucide-react";
+import { CircleCheck, Copy, Info, Layers, Minus, Percent, Plus, ShieldAlert, ShieldQuestion, Undo2 } from "lucide-react";
 import { createTransaction, updateTransaction } from "@/lib/actions/transactions";
 import type { ActionState } from "@/lib/actions/result";
 import { addMonths, creditReferenceMonth, formatDateBR, formatMonthBR, formatMonthShortBR, isISODate, isoToMonthInput, monthOf, todayISO } from "@/lib/dates";
@@ -15,9 +15,11 @@ import { FormAlert } from "@/components/bufunfa/form-alert";
 import { SelectField } from "@/components/bufunfa/select-field";
 import { CategoryPicker } from "@/components/bufunfa/category-picker";
 import { Picker } from "@/components/bufunfa/picker";
+import { StickyFooter } from "@/components/bufunfa/page-header";
 import { SubmitButton } from "@/components/bufunfa/submit-button";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -49,6 +51,7 @@ export function TransactionForm({ cards, categories, transaction: tx }: Props) {
   };
 
   const [isRefund, setIsRefund] = useState(tx?.is_refund ?? false);
+  const [isFee, setIsFee] = useState(() => (v ? v.is_fee === "on" : (tx?.is_fee ?? false)));
   const [amountText, setAmountText] = useState(tx ? centsToInput(tx.amount_cents) : "");
   const [purchaseDate, setPurchaseDate] = useState(tx?.purchase_date ?? todayISO());
   const [method, setMethod] = useState<PaymentMethod>(tx?.payment_method ?? (cards.length ? "credito" : "pix"));
@@ -93,19 +96,19 @@ export function TransactionForm({ cards, categories, transaction: tx }: Props) {
         startTransition(() => action(formData));
       }}
       onInput={(e) => markEdited((e.target as HTMLInputElement).name)}
-      className="grid max-w-xl gap-5"
+      className="mx-auto grid w-full max-w-2xl gap-4"
       noValidate
     >
       {state?.error && <FormAlert>{state.error}</FormAlert>}
 
       {isGroupItem && tx && (
-        <fieldset className="grid gap-2 rounded-xl border bg-muted/40 p-4">
+        <fieldset className="grid gap-3 rounded-2xl border bg-card p-4">
           <legend className="sr-only">Quais parcelas alterar</legend>
-          <p className="flex items-center gap-2 text-sm font-medium">
-            <Layers className="size-4 text-primary" aria-hidden />
+          <p className="flex items-center gap-2 text-[15px] font-semibold">
+            <Layers className="size-5 text-primary" aria-hidden />
             Parcela {tx.installment_number}/{tx.installment_total} de uma compra parcelada
           </p>
-          <div className="grid gap-1.5 sm:grid-cols-3">
+          <div className="grid gap-2 sm:grid-cols-3">
             {(
               [
                 ["one", "Só esta parcela"],
@@ -116,58 +119,54 @@ export function TransactionForm({ cards, categories, transaction: tx }: Props) {
               <label
                 key={value}
                 className={cn(
-                  "flex cursor-pointer items-center gap-2 rounded-lg border bg-background px-3 py-2 text-sm",
-                  scope === value && "border-primary ring-1 ring-primary",
+                  "flex min-h-12 cursor-pointer items-center gap-2.5 rounded-lg border bg-card px-3 text-sm font-medium",
+                  scope === value && "border-primary bg-accent text-accent-foreground",
                 )}
               >
-                <input type="radio" name="scope" value={value} checked={scope === value} onChange={() => setScope(value)} className="accent-[var(--primary)]" />
+                <input type="radio" name="scope" value={value} checked={scope === value} onChange={() => setScope(value)} className="size-4 accent-[var(--primary)]" />
                 {label}
               </label>
             ))}
           </div>
           {lockPerInstallmentFields && (
-            <p className="flex gap-1.5 text-xs text-muted-foreground">
-              <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+            <p className="flex gap-1.5 text-[13px] text-muted-foreground">
+              <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
               Ao alterar várias parcelas, data, forma de pagamento e fatura de cada uma são mantidas. O valor vale para cada parcela.
             </p>
           )}
         </fieldset>
       )}
 
-      {/* Gasto ou estorno */}
-      <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Tipo de lançamento">
-        <input type="hidden" name="is_refund" value={isRefund ? "true" : "false"} />
-        {[
-          { value: false, label: "Gasto", icon: ArrowUpRight },
-          { value: true, label: "Estorno / crédito", icon: ArrowDownLeft },
-        ].map(({ value, label, icon: Icon }) => (
-          <button
-            key={label}
-            type="button"
-            role="radio"
-            aria-checked={isRefund === value}
-            onClick={() => setIsRefund(value)}
+      {/* Valor em destaque */}
+      <div className="rounded-2xl border bg-card px-4 py-5 text-center">
+        <label htmlFor="amount" className="text-sm font-medium text-muted-foreground">
+          {isInstallment && amountMode === "parcela" ? "Valor de cada parcela" : isRefund ? "Valor do estorno" : "Valor"}
+        </label>
+        <div className="mt-1 flex items-baseline justify-center gap-2">
+          <span className="text-2xl font-semibold text-muted-foreground">R$</span>
+          <input
+            id="amount"
+            name="amount"
+            inputMode="decimal"
+            placeholder="0,00"
+            value={amountText}
+            onChange={(e) => setAmountText(e.target.value)}
+            aria-invalid={Boolean(fe?.amount_cents ?? fe?.amount) || undefined}
+            aria-describedby={fe?.amount_cents ?? fe?.amount ? "amount-error" : undefined}
+            required
+            autoComplete="off"
             className={cn(
-              "flex h-10 items-center justify-center gap-2 rounded-lg border text-sm font-medium transition-colors",
-              isRefund === value ? (value ? "border-primary bg-primary/10 text-primary" : "border-foreground bg-foreground text-background") : "hover:bg-muted",
+              "valor w-full max-w-64 min-w-0 bg-transparent text-center text-[40px] leading-tight font-bold tracking-tight outline-none placeholder:text-muted-foreground/50",
+              isRefund && "text-success",
             )}
-          >
-            <Icon className="size-4" aria-hidden /> {label}
-          </button>
-        ))}
+          />
+        </div>
+        {(fe?.amount_cents ?? fe?.amount) && (
+          <p id="amount-error" className="mt-1 text-[13px] text-destructive">
+            {(fe?.amount_cents ?? fe?.amount)![0]}
+          </p>
+        )}
       </div>
-
-      <FormField
-        name="amount"
-        label={isInstallment && amountMode === "parcela" ? "Valor de cada parcela (R$)" : "Valor (R$)"}
-        inputMode="decimal"
-        placeholder="0,00"
-        value={amountText}
-        onChange={(e) => setAmountText(e.target.value)}
-        errors={fe?.amount_cents ?? fe?.amount}
-        className="h-12 text-lg font-semibold"
-        required
-      />
 
       <FormField
         name="description_original"
@@ -178,10 +177,17 @@ export function TransactionForm({ cards, categories, transaction: tx }: Props) {
         required
       />
 
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid grid-cols-2 gap-3">
+        <FormField
+          name="display_name"
+          label="Estabelecimento"
+          placeholder="Ex.: Padaria do Zé"
+          defaultValue={v?.display_name ?? tx?.display_name ?? ""}
+          errors={fe?.display_name}
+        />
         <FormField
           name="purchase_date"
-          label="Data da compra"
+          label="Data"
           type="date"
           value={purchaseDate}
           onChange={(e) => setPurchaseDate(e.target.value)}
@@ -189,52 +195,63 @@ export function TransactionForm({ cards, categories, transaction: tx }: Props) {
           disabled={lockPerInstallmentFields}
           required
         />
-        <div className="grid gap-1.5">
-          <Label htmlFor="category_id">Categoria</Label>
-          <CategoryPicker
-            id="category_id"
-            name="category_id"
-            categories={categories}
-            defaultValue={v?.category_id ?? tx?.category_id ?? ""}
-            invalid={Boolean(fe?.category_id)}
-          />
-          {fe?.category_id && <p className="text-xs text-destructive">{fe.category_id[0]}</p>}
-        </div>
       </div>
 
-      <div className="grid gap-5 sm:grid-cols-2">
+      {/* Forma de pagamento */}
+      <fieldset className="grid gap-1.5" disabled={lockPerInstallmentFields}>
+        <legend className="mb-1.5 text-sm font-medium">Forma de pagamento</legend>
+        <input type="hidden" name="payment_method" value={method} />
+        <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Forma de pagamento">
+          {PAYMENT_METHODS.map((p) => {
+            const on = method === p.value;
+            return (
+              <button
+                key={p.value}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() => {
+                  setMethod(p.value);
+                  markEdited("payment_method");
+                }}
+                className={cn(
+                  "flex min-h-16 flex-col items-center justify-center gap-1 rounded-lg border bg-card px-1 py-2 text-[13px] font-medium transition-colors disabled:opacity-50",
+                  on ? "border-primary bg-accent text-accent-foreground" : "hover:bg-muted",
+                )}
+              >
+                <p.icon className="size-5" aria-hidden />
+                {p.value === "credito" ? "Crédito" : p.label}
+              </button>
+            );
+          })}
+        </div>
+        {fe?.payment_method && <p className="text-xs text-destructive">{fe.payment_method[0]}</p>}
+      </fieldset>
+
+      {method === "credito" && !noCards && (
         <SelectField
-          name="payment_method"
-          label="Forma de pagamento"
-          value={method}
+          name="card_id"
+          label="Cartão"
+          value={cardId}
           onValueChange={(next) => {
-            setMethod(next as PaymentMethod);
-            markEdited("payment_method");
+            setCardId(next);
+            markEdited("card_id");
           }}
-          errors={fe?.payment_method}
+          errors={fe?.card_id}
           disabled={lockPerInstallmentFields}
-          options={PAYMENT_METHODS.map((p) => ({ value: p.value, label: p.label, icon: p.icon }))}
+          options={cards.map((c) => ({
+            value: c.id,
+            label: `${c.last4 ? `${c.name} •${c.last4}` : c.name} · fecha dia ${c.closing_day}`,
+            color: c.color,
+            categoryIcon: "credit-card",
+          }))}
         />
-        {method === "credito" && !noCards && (
-          <SelectField
-            name="card_id"
-            label="Cartão"
-            value={cardId}
-            onValueChange={(next) => {
-              setCardId(next);
-              markEdited("card_id");
-            }}
-            errors={fe?.card_id}
-            disabled={lockPerInstallmentFields}
-            options={cards.map((c) => ({ value: c.id, label: c.last4 ? `${c.name} •${c.last4}` : c.name, color: c.color, categoryIcon: "credit-card" }))}
-          />
-        )}
-      </div>
+      )}
 
       {noCards && (
         <FormAlert variant="info">
           Você ainda não tem cartões.{" "}
-          <Link href="/cartoes/novo" className="font-medium text-primary underline">
+          <Link href="/cartoes/novo" className="font-semibold text-primary underline">
             Cadastre um cartão
           </Link>{" "}
           ou escolha outra forma de pagamento.
@@ -243,54 +260,78 @@ export function TransactionForm({ cards, categories, transaction: tx }: Props) {
 
       {/* Parcelamento (só ao criar) */}
       {!isEdit && (
-        <div className="grid gap-4 rounded-xl border p-4">
+        <div className="grid gap-4 rounded-2xl border bg-card p-4">
           <label className="flex cursor-pointer items-center justify-between gap-3">
             <span>
-              <span className="block text-sm font-medium">Compra parcelada</span>
-              <span className="block text-xs text-muted-foreground">Gera todas as parcelas, cada uma na fatura certa.</span>
+              <span className="block text-[15px] font-semibold">Parcelado</span>
+              <span className="block text-[13px] text-muted-foreground">Gera todas as parcelas, cada uma na fatura certa.</span>
             </span>
-            <input
-              type="checkbox"
-              name="is_installment"
-              checked={isInstallment}
-              onChange={(e) => setIsInstallment(e.target.checked)}
-              className="size-5 accent-[var(--primary)]"
-            />
+            <Switch checked={isInstallment} onCheckedChange={setIsInstallment} />
           </label>
+          {isInstallment && <input type="hidden" name="is_installment" value="on" />}
 
           {isInstallment && (
             <>
-              <div className="grid grid-cols-2 gap-4">
-                <FormField
-                  name="installments"
-                  label="Nº de parcelas"
-                  type="number"
-                  min={2}
-                  max={MAX_INSTALLMENTS}
-                  inputMode="numeric"
-                  value={installments}
-                  onChange={(e) => setInstallments(Math.max(0, Number(e.target.value)))}
-                  errors={fe?.installments}
-                />
-                <SelectField
-                  name="amount_mode"
-                  label="O valor informado é"
-                  value={amountMode}
-                  onValueChange={(next) => setAmountMode(next as "total" | "parcela")}
-                  options={[
-                    { value: "total", label: "Total da compra" },
-                    { value: "parcela", label: "Valor da parcela" },
-                  ]}
-                />
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-1 rounded-xl border bg-background p-1">
+                  <button
+                    type="button"
+                    onClick={() => setInstallments((n) => Math.max(2, n - 1))}
+                    className="flex size-11 items-center justify-center rounded-lg hover:bg-muted disabled:opacity-40"
+                    disabled={installments <= 2}
+                    aria-label="Menos parcelas"
+                  >
+                    <Minus className="size-5" aria-hidden />
+                  </button>
+                  <input
+                    name="installments"
+                    type="number"
+                    min={2}
+                    max={MAX_INSTALLMENTS}
+                    inputMode="numeric"
+                    value={installments}
+                    onChange={(e) => setInstallments(Math.max(0, Number(e.target.value)))}
+                    aria-label="Número de parcelas"
+                    aria-invalid={Boolean(fe?.installments) || undefined}
+                    className="valor w-12 bg-transparent text-center text-lg font-bold outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
+                  />
+                  <span className="-ml-2 pr-1 text-lg font-bold">x</span>
+                  <button
+                    type="button"
+                    onClick={() => setInstallments((n) => Math.min(MAX_INSTALLMENTS, n + 1))}
+                    className="flex size-11 items-center justify-center rounded-lg hover:bg-muted disabled:opacity-40"
+                    disabled={installments >= MAX_INSTALLMENTS}
+                    aria-label="Mais parcelas"
+                  >
+                    <Plus className="size-5" aria-hidden />
+                  </button>
+                </div>
+                {preview && (
+                  <p className="valor text-[15px]">
+                    de <strong className="text-lg">{formatBRL(preview.parcel)}</strong>
+                  </p>
+                )}
               </div>
+              {fe?.installments && <p className="text-xs text-destructive">{fe.installments[0]}</p>}
+              <SelectField
+                name="amount_mode"
+                label="O valor informado é"
+                size="sm"
+                value={amountMode}
+                onValueChange={(next) => setAmountMode(next as "total" | "parcela")}
+                options={[
+                  { value: "total", label: "Total da compra" },
+                  { value: "parcela", label: "Valor da parcela" },
+                ]}
+              />
               {preview && (
-                <p className="rounded-lg bg-primary/10 px-3 py-2 text-sm text-primary">
-                  {installments}x de <strong>{formatBRL(preview.parcel)}</strong>
-                  {preview.first !== preview.parcel && <> (1ª de {formatBRL(preview.first)})</>} = {formatBRL(preview.total)}
+                <p className="rounded-xl bg-accent px-3.5 py-3 text-[13px] text-accent-foreground">
+                  {installments}x de <strong className="valor">{formatBRL(preview.parcel)}</strong>
+                  {preview.first !== preview.parcel && <> (1ª de {formatBRL(preview.first)})</>} = <span className="valor">{formatBRL(preview.total)}</span>.
                   {monthISO && preview.last && (
                     <>
                       {" "}
-                      · de {formatMonthShortBR(monthISO)} a {formatMonthShortBR(preview.last)}
+                      A 1ª parcela cai na fatura de <strong>{formatMonthBR(monthISO)}</strong> e a última em {formatMonthShortBR(preview.last)}.
                     </>
                   )}
                 </p>
@@ -299,6 +340,18 @@ export function TransactionForm({ cards, categories, transaction: tx }: Props) {
           )}
         </div>
       )}
+
+      <div className="grid gap-1.5">
+        <Label htmlFor="category_id">Categoria</Label>
+        <CategoryPicker
+          id="category_id"
+          name="category_id"
+          categories={categories}
+          defaultValue={v?.category_id ?? tx?.category_id ?? ""}
+          invalid={Boolean(fe?.category_id)}
+        />
+        {fe?.category_id && <p className="text-xs text-destructive">{fe.category_id[0]}</p>}
+      </div>
 
       {/* Mês de referência */}
       <div className="grid gap-1.5">
@@ -311,20 +364,56 @@ export function TransactionForm({ cards, categories, transaction: tx }: Props) {
             value={manualMonth ?? (autoMonth ? isoToMonthInput(autoMonth) : "")}
             onChange={(e) => setManualMonth(e.target.value || null)}
             disabled={lockPerInstallmentFields}
-            className="h-10 rounded-lg border border-input bg-transparent px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 md:text-sm dark:bg-input/30"
+            className="h-13 min-w-0 flex-1 rounded-lg border border-input bg-card px-3.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 dark:bg-input/20"
           />
           {manualMonth && autoMonth && manualMonth !== isoToMonthInput(autoMonth) && !lockPerInstallmentFields && (
-            <Button type="button" variant="ghost" size="sm" onClick={() => setManualMonth(null)}>
+            <Button type="button" variant="ghost" onClick={() => setManualMonth(null)}>
               Usar automático
             </Button>
           )}
         </div>
-        <p className="text-xs text-muted-foreground">
+        <p className="text-[13px] text-muted-foreground">
           {monthISO ? <>Entra em <strong>{formatMonthBR(monthISO)}</strong>. </> : null}
           {method === "credito" && card
             ? `Calculado pelo fechamento do cartão (dia ${card.closing_day}). Pode ajustar se precisar.`
             : "Calculado pela data da compra. Pode ajustar se precisar."}
         </p>
+      </div>
+
+      <div className="grid gap-1.5">
+        <Label htmlFor="notes">
+          Notas <span className="font-normal text-muted-foreground">(opcional)</span>
+        </Label>
+        <textarea
+          id="notes"
+          name="notes"
+          rows={3}
+          defaultValue={v?.notes ?? tx?.notes ?? ""}
+          placeholder="Algo para lembrar sobre este gasto"
+          className="rounded-lg border border-input bg-card px-3.5 py-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/20"
+        />
+      </div>
+
+      {/* Estorno e taxa */}
+      <div className="divide-y rounded-2xl border bg-card">
+        <input type="hidden" name="is_refund" value={isRefund ? "true" : "false"} />
+        {isFee && <input type="hidden" name="is_fee" value="on" />}
+        <label className="flex min-h-16 cursor-pointer items-center gap-3 px-4 py-3">
+          <Undo2 className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-medium">É um estorno</span>
+            <span className="block text-[13px] text-muted-foreground">Dinheiro que voltou (crédito na fatura)</span>
+          </span>
+          <Switch checked={isRefund} onCheckedChange={setIsRefund} />
+        </label>
+        <label className="flex min-h-16 cursor-pointer items-center gap-3 px-4 py-3">
+          <Percent className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-medium">É uma taxa</span>
+            <span className="block text-[13px] text-muted-foreground">Anuidade, IOF, juros, seguro, encargos</span>
+          </span>
+          <Switch checked={isFee} onCheckedChange={setIsFee} />
+        </label>
       </div>
 
       {tx && (
@@ -340,61 +429,32 @@ export function TransactionForm({ cards, categories, transaction: tx }: Props) {
               { value: "contestado", label: "Contestada com o banco", icon: ShieldAlert },
             ]}
           />
-          <p className="text-xs text-muted-foreground">
+          <p className="text-[13px] text-muted-foreground">
             Compras que você não reconhece aparecem em destaque no Resumo até você resolver.
             {isGroupItem && " Vale para as parcelas escolhidas acima."}
           </p>
         </div>
       )}
 
-      <details className="group rounded-xl border p-4 [&_summary]:cursor-pointer" open={Boolean(tx?.display_name || tx?.notes || tx?.is_fee)}>
-        <summary className="text-sm font-medium">Mais opções</summary>
-        <div className="mt-4 grid gap-5">
-          <FormField
-            name="display_name"
-            label="Nome do estabelecimento (opcional)"
-            placeholder="Ex.: Padaria do Zé"
-            hint="Como você quer ver esse gasto na lista."
-            defaultValue={v?.display_name ?? tx?.display_name ?? ""}
-            errors={fe?.display_name}
-          />
-          <label className="flex cursor-pointer items-center gap-3 text-sm">
-            <input type="checkbox" name="is_fee" defaultChecked={v ? v.is_fee === "on" : tx?.is_fee} className="size-4 accent-[var(--primary)]" />
-            É uma taxa (anuidade, IOF, juros, seguro, encargos)
-          </label>
-          <div className="grid gap-1.5">
-            <Label htmlFor="notes">Notas</Label>
-            <textarea
-              id="notes"
-              name="notes"
-              rows={3}
-              defaultValue={v?.notes ?? tx?.notes ?? ""}
-              placeholder="Algo para lembrar sobre este gasto"
-              className="rounded-lg border border-input bg-transparent px-2.5 py-2 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm dark:bg-input/30"
-            />
-          </div>
-        </div>
-      </details>
-
       {state?.duplicates && state.duplicates.length > 0 && (
-        <div role="alert" className="grid gap-3 rounded-2xl border border-amber-500/50 bg-amber-500/10 p-4">
-          <p className="flex items-start gap-2 text-sm font-medium text-amber-900 dark:text-amber-200">
+        <div role="alert" className="grid gap-3 rounded-2xl border border-warning-border bg-warning-surface p-4">
+          <p className="flex items-start gap-2 text-sm font-semibold text-warning-foreground">
             <Copy className="mt-0.5 size-4 shrink-0" aria-hidden />
             {state.duplicates.length === 1
               ? "Já existe um lançamento parecido (mesma data e mesmo valor). Quer salvar mesmo assim?"
               : `Já existem ${state.duplicates.length} lançamentos parecidos (mesma data e mesmo valor). Quer salvar mesmo assim?`}
           </p>
-          <ul className="divide-y overflow-hidden rounded-xl border bg-background text-sm">
+          <ul className="divide-y overflow-hidden rounded-xl border bg-card text-sm">
             {state.duplicates.map((d) => (
               <li key={d.id}>
-                <Link href={`/lancamentos/${d.id}`} target="_blank" className="flex items-center justify-between gap-3 px-3 py-2 hover:bg-muted">
+                <Link href={`/lancamentos/${d.id}`} target="_blank" className="flex min-h-12 items-center justify-between gap-3 px-3 py-2 hover:bg-muted">
                   <span className="min-w-0">
                     <span className="block truncate font-medium">{d.title}</span>
                     <span className="text-xs text-muted-foreground">
                       {formatDateBR(d.purchase_date)} · {d.source}
                     </span>
                   </span>
-                  <span className="shrink-0 font-semibold tabular-nums">{formatBRL(d.amount_cents)}</span>
+                  <span className="valor shrink-0 font-semibold">{formatBRL(d.amount_cents)}</span>
                 </Link>
               </li>
             ))}
@@ -412,17 +472,20 @@ export function TransactionForm({ cards, categories, transaction: tx }: Props) {
         </div>
       )}
 
-      <div className="flex flex-wrap gap-2">
+      {!isEdit && (
+        <Button type="submit" name="intent" value="save_new" variant="outline" size="lg" className="md:hidden" disabled={pending}>
+          Salvar e lançar outro
+        </Button>
+      )}
+
+      <StickyFooter>
         <SubmitButton pending={pending}>{isEdit ? "Salvar alterações" : "Salvar lançamento"}</SubmitButton>
         {!isEdit && (
-          <Button type="submit" name="intent" value="save_new" variant="outline" size="lg" className="h-10" disabled={pending}>
+          <Button type="submit" name="intent" value="save_new" variant="outline" size="lg" className="hidden h-14 md:inline-flex" disabled={pending}>
             Salvar e lançar outro
           </Button>
         )}
-        <Link href="/lancamentos" className={buttonVariants({ variant: "ghost", size: "lg", className: "h-10" })}>
-          Cancelar
-        </Link>
-      </div>
+      </StickyFooter>
     </form>
   );
 }

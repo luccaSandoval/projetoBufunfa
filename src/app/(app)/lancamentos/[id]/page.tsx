@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Copy } from "lucide-react";
-import { PageHeader } from "@/components/bufunfa/page-header";
+import Link from "next/link";
+import { SubHeader } from "@/components/bufunfa/page-header";
 import { FormAlert } from "@/components/bufunfa/form-alert";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -26,19 +27,31 @@ export default async function EditarLancamentoPage({ params, searchParams }: Pro
 
   return (
     <>
-      <PageHeader title="Editar lançamento" description={`${transactionTitle(tx)} · ${formatDateBR(tx.purchase_date)}`} />
+      <div className="mx-auto max-w-2xl">
+        <SubHeader
+          kind="close"
+          backHref="/lancamentos"
+          overline={`${transactionTitle(tx)} · ${formatDateBR(tx.purchase_date)}`}
+          title="Editar lançamento"
+          actions={
+            <Link href="#excluir" className="inline-flex min-h-11 items-center rounded-lg px-3 text-[15px] font-semibold text-destructive hover:bg-destructive/10">
+              Excluir
+            </Link>
+          }
+        />
+      </div>
       {duplicado && (
-        <div className="mb-5 max-w-xl">
+        <div className="mx-auto mb-4 max-w-2xl">
           <FormAlert variant="success">Cópia criada! Ajuste o que precisar e salve.</FormAlert>
         </div>
       )}
       <TransactionForm cards={cards} categories={categories} transaction={tx} />
 
-      <Separator className="my-8 max-w-xl" />
-      <section className="grid max-w-xl gap-3">
-        <h2 className="text-sm font-semibold">Mais ações</h2>
+      <Separator className="mx-auto my-8 max-w-2xl" />
+      <section id="excluir" className="mx-auto grid max-w-2xl scroll-mt-6 gap-3">
+        <h2 className="text-lg font-semibold">Mais ações</h2>
         <form action={duplicateTransaction.bind(null, tx.id)}>
-          <Button type="submit" variant="outline" className="h-10 w-full justify-start">
+          <Button type="submit" variant="outline" size="lg" className="w-full justify-start">
             <Copy aria-hidden /> Duplicar lançamento
           </Button>
         </form>

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { PageHeader } from "@/components/bufunfa/page-header";
+import { SubHeader } from "@/components/bufunfa/page-header";
 import { FormAlert } from "@/components/bufunfa/form-alert";
 import { getCards, getCategories } from "@/lib/data/queries";
 import { TransactionForm } from "../transaction-form";
@@ -11,9 +11,11 @@ export default async function NovoLancamentoPage({ searchParams }: { searchParam
 
   return (
     <>
-      <PageHeader title="Novo lançamento" description="À vista ou parcelado, no cartão, Pix, débito ou dinheiro." />
+      <div className="mx-auto max-w-2xl">
+        <SubHeader kind="close" backHref="/lancamentos" title="Novo lançamento" />
+      </div>
       {salvo && (
-        <div className="mb-5 max-w-xl">
+        <div className="mx-auto mb-4 max-w-2xl">
           <FormAlert variant="success">Lançamento salvo! Bora pro próximo.</FormAlert>
         </div>
       )}

@@ -1,12 +1,4 @@
-import {
-  CreditCard,
-  FileUp,
-  LayoutDashboard,
-  ListOrdered,
-  ReceiptText,
-  Tags,
-  type LucideIcon,
-} from "lucide-react";
+import { ChartPie, CreditCard, List, ReceiptText, Tag, Upload, type LucideIcon } from "lucide-react";
 
 export type NavItem = {
   href: string;
@@ -14,11 +6,27 @@ export type NavItem = {
   icon: LucideIcon;
 };
 
+/** Itens do menu lateral (computador). */
 export const NAV_ITEMS: NavItem[] = [
-  { href: "/resumo", label: "Resumo", icon: LayoutDashboard },
-  { href: "/lancamentos", label: "Lançamentos", icon: ListOrdered },
+  { href: "/resumo", label: "Resumo", icon: ChartPie },
+  { href: "/lancamentos", label: "Lançamentos", icon: List },
   { href: "/faturas", label: "Faturas", icon: ReceiptText },
-  { href: "/importar", label: "Importar", icon: FileUp },
+  { href: "/importar", label: "Importar", icon: Upload },
   { href: "/cartoes", label: "Cartões", icon: CreditCard },
-  { href: "/categorias", label: "Categorias", icon: Tags },
+  { href: "/categorias", label: "Categorias", icon: Tag },
 ];
+
+export function isActive(pathname: string, href: string) {
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+/**
+ * Telas de formulário: no celular não mostram a barra inferior nem o cabeçalho
+ * (têm o próprio cabeçalho com "fechar" e o botão fixo no rodapé).
+ */
+export function isFormRoute(pathname: string) {
+  if (pathname === "/importar") return true;
+  if (/^\/(lancamentos|cartoes)\/[^/]+$/.test(pathname)) return true; // novo e editar
+  if (/^\/categorias\/[^/]+$/.test(pathname)) return pathname !== "/categorias/regras";
+  return false;
+}

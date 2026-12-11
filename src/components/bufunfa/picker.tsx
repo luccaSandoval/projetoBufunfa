@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { Popover } from "@base-ui/react/popover";
 import { ArrowLeft, Check, ChevronDown, LoaderCircle, Plus, Search, type LucideIcon } from "lucide-react";
 import { CategoryIcon } from "@/components/bufunfa/category-badge";
@@ -171,7 +171,7 @@ export function Picker({
   }
 
   const isPill = variant === "pill";
-  const pillStyle = isPill && selected?.color ? { backgroundColor: `${selected.color}26`, borderColor: `${selected.color}66` } : undefined;
+  const pillStyle = isPill && selected?.color ? ({ "--cat": selected.color, borderColor: `color-mix(in oklab, ${selected.color} 40%, transparent)` } as CSSProperties) : undefined;
   const busy = pending || saving;
 
   return (
@@ -193,10 +193,10 @@ export function Picker({
           className={cn(
             "inline-flex min-w-0 cursor-pointer items-center gap-2 border text-left outline-none transition-[color,background-color,box-shadow,filter] focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-60 data-popup-open:ring-3 data-popup-open:ring-ring/30",
             isPill
-              ? "h-7 max-w-full rounded-full pl-3 pr-2 text-xs font-medium shadow-xs hover:brightness-95 dark:hover:brightness-125"
+              ? cn("h-8 max-w-full rounded-full pl-3 pr-2 text-xs font-semibold hover:brightness-95 dark:hover:brightness-125", selected?.color && "cat-chip")
               : cn(
-                  "w-full rounded-full border-input bg-transparent pl-3 pr-2.5 text-base hover:bg-muted/60 md:text-sm dark:bg-input/30",
-                  size === "sm" ? "h-9" : "h-10",
+                  "w-full rounded-lg border-input bg-card pl-3.5 pr-3 text-base hover:bg-muted/60 dark:bg-input/20",
+                  size === "sm" ? "h-11 text-sm" : "h-13",
                   "aria-invalid:border-destructive aria-invalid:ring-destructive/20",
                 ),
             // pílula vazia ("Sem categoria"): tracejada para chamar atenção
@@ -320,7 +320,7 @@ export function Picker({
                           data-option
                           onClick={() => choose(o.value)}
                           className={cn(
-                            "flex w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left text-sm transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none",
+                            "flex min-h-11 w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left text-[15px] transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none",
                             isOn(o.value) && "bg-muted font-medium",
                             o.muted && "text-muted-foreground",
                           )}

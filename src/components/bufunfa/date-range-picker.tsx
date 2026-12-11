@@ -28,7 +28,8 @@ function minusDays(iso: string, n: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-function describe(from?: string, to?: string, month?: string): string | null {
+/** Texto do período escolhido (ou null quando são todas as datas). */
+export function describe(from?: string, to?: string, month?: string): string | null {
   if (from && to) {
     if (from === to) return formatDateBR(from);
     // mês inteiro: "Outubro de 2026"
@@ -111,7 +112,7 @@ export function DateRangePicker({ defaultFrom, defaultTo, defaultMonth, "aria-la
       >
         <Popover.Trigger
           aria-label={`${ariaLabel}: ${label ?? "Todas as datas"}`}
-          className="inline-flex h-10 w-full min-w-0 cursor-pointer items-center gap-2 rounded-full border border-input bg-transparent pl-3 pr-2.5 text-left text-base outline-none transition-[color,background-color,box-shadow] hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50 data-popup-open:ring-3 data-popup-open:ring-ring/30 md:text-sm dark:bg-input/30"
+          className="inline-flex h-13 w-full min-w-0 cursor-pointer items-center gap-2 rounded-lg border border-input bg-card pl-3.5 pr-3 text-left text-base outline-none transition-[color,background-color,box-shadow] hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50 data-popup-open:ring-3 data-popup-open:ring-ring/30 dark:bg-input/20"
         >
           <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground [&_svg]:size-3">
             <CalendarDays aria-hidden />
@@ -135,8 +136,8 @@ export function DateRangePicker({ defaultFrom, defaultTo, defaultMonth, "aria-la
                       type="button"
                       onClick={() => apply(s.from, s.to)}
                       className={cn(
-                        "rounded-full border px-2.5 py-1 text-xs font-medium transition-colors hover:bg-muted",
-                        active && "border-primary/50 bg-primary/10 text-primary hover:bg-primary/15",
+                        "min-h-9 rounded-full border px-3 text-xs font-semibold transition-colors hover:bg-muted",
+                        active && "border-primary bg-accent text-accent-foreground hover:bg-accent",
                       )}
                     >
                       {s.label}
@@ -150,7 +151,7 @@ export function DateRangePicker({ defaultFrom, defaultTo, defaultMonth, "aria-la
                 <button
                   type="button"
                   onClick={() => setView(addMonths(view, -1))}
-                  className="flex size-8 items-center justify-center rounded-full hover:bg-muted"
+                  className="flex size-11 items-center justify-center rounded-full hover:bg-muted"
                   aria-label="Mês anterior"
                 >
                   <ChevronLeft className="size-4" aria-hidden />
@@ -161,7 +162,7 @@ export function DateRangePicker({ defaultFrom, defaultTo, defaultMonth, "aria-la
                 <button
                   type="button"
                   onClick={() => setView(addMonths(view, 1))}
-                  className="flex size-8 items-center justify-center rounded-full hover:bg-muted"
+                  className="flex size-11 items-center justify-center rounded-full hover:bg-muted"
                   aria-label="Próximo mês"
                 >
                   <ChevronRight className="size-4" aria-hidden />
@@ -196,7 +197,7 @@ export function DateRangePicker({ defaultFrom, defaultTo, defaultMonth, "aria-la
                         aria-label={formatDateBR(iso)}
                         aria-pressed={isStart || isEnd || inside}
                         className={cn(
-                          "mx-auto flex size-9 items-center justify-center rounded-full text-sm tabular-nums transition-colors hover:bg-muted",
+                          "mx-auto flex size-10 items-center justify-center rounded-full text-sm tabular-nums transition-colors hover:bg-muted",
                           iso === today && "font-semibold text-primary",
                           (isStart || isEnd) && "bg-primary font-semibold text-primary-foreground hover:bg-primary/90",
                         )}

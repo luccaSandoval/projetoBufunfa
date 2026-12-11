@@ -29,11 +29,11 @@ export default function GlobalError({ retry }: { error: unknown; retry: () => vo
             type="button"
             onClick={() => retry()}
             style={{
-              height: 44,
+              height: 56,
               padding: "0 24px",
               border: 0,
-              borderRadius: 999,
-              background: "#059669",
+              borderRadius: 14,
+              background: "#047857",
               color: "#fff",
               font: "inherit",
               fontWeight: 600,

@@ -28,17 +28,19 @@ export default function Home() {
         <p className="mt-4 max-w-md text-muted-foreground">
           Suba a fatura do cartão ou o extrato da conta e descubra, sem planilha e sem drama, pra onde foi seu dinheiro.
         </p>
-        <Link href="/cadastro" className={buttonVariants({ size: "lg", className: "mt-8 px-5" })}>
+        <Link href="/cadastro" className={buttonVariants({ size: "xl", className: "mt-8 w-auto px-8" })}>
           Começar agora
         </Link>
       </section>
 
       <section className="grid gap-4 pb-8 sm:grid-cols-2">
         {FEATURES.map(({ icon: Icon, title, text }) => (
-          <div key={title} className="flex gap-3 rounded-xl border p-4">
-            <Icon className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
+          <div key={title} className="flex gap-3 rounded-2xl border bg-card p-5">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground">
+              <Icon className="size-5" aria-hidden />
+            </span>
             <div>
-              <h2 className="font-medium">{title}</h2>
+              <h2 className="font-semibold">{title}</h2>
               <p className="text-sm text-muted-foreground">{text}</p>
             </div>
           </div>

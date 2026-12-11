@@ -23,43 +23,48 @@ export function byCategory(transactions: Transaction[], categories: Category[]):
 }
 
 /**
- * Barras horizontais ordenadas: comparar tamanhos é mais fácil em barras do que em pizza.
+ * Barra horizontal segmentada (proporção de cada categoria) e a lista com ícone, nome, % e valor.
  * O nome fica escrito em cada linha, então a cor nunca é a única pista.
  */
-export function CategoryBreakdown({ slices, hrefFor }: { slices: Slice[]; hrefFor?: (categoryId: string) => string }) {
+export function CategoryBreakdown({ slices, hrefFor, limit }: { slices: Slice[]; hrefFor?: (categoryId: string) => string; limit?: number }) {
   const total = slices.reduce((s, x) => s + x.cents, 0);
-  const max = slices[0]?.cents ?? 0;
-  if (!total) return <p className="text-sm text-muted-foreground">Nenhum gasto neste período.</p>;
+  if (!total) return <p className="text-[15px] text-muted-foreground">Nenhum gasto neste período.</p>;
+  const shown = limit ? slices.slice(0, limit) : slices;
 
   return (
-    <ul className="grid gap-3">
-      {slices.map((s) => {
-        const pct = (s.cents / total) * 100;
-        const content = (
-          <>
-            <div className="mb-1 flex items-center gap-2 text-sm">
-              <CategoryIcon color={s.color} icon={s.icon} className="size-7 [&_svg]:size-3.5" />
-              <span className="min-w-0 flex-1 truncate font-medium">{s.name}</span>
-              <span className="tabular-nums text-muted-foreground">{pct.toLocaleString("pt-BR", { maximumFractionDigits: pct < 10 ? 1 : 0 })}%</span>
-              <span className="w-24 text-right font-semibold tabular-nums">{formatBRL(s.cents)}</span>
-            </div>
-            <div className="h-2 overflow-hidden rounded-full bg-muted">
-              <div className="h-full rounded-full" style={{ width: `${Math.max((s.cents / max) * 100, 1.5)}%`, backgroundColor: s.color }} />
-            </div>
-          </>
-        );
-        return (
-          <li key={s.id}>
-            {hrefFor ? (
-              <Link href={hrefFor(s.id)} className="-mx-2 block rounded-lg px-2 py-1 transition-colors hover:bg-muted" title={`Ver lançamentos de ${s.name}`}>
-                {content}
-              </Link>
-            ) : (
-              content
-            )}
-          </li>
-        );
-      })}
-    </ul>
+    <div className="grid gap-4">
+      <div className="flex h-3 gap-[3px]" aria-hidden>
+        {slices.map((s) => (
+          <span key={s.id} className="h-full min-w-1.5 rounded-full" style={{ flexGrow: s.cents, backgroundColor: s.color }} />
+        ))}
+      </div>
+      <ul className="grid gap-1">
+        {shown.map((s) => {
+          const pct = (s.cents / total) * 100;
+          const content = (
+            <>
+              <CategoryIcon color={s.color} icon={s.icon} className="size-9 rounded-[10px] [&_svg]:size-4" />
+              <span className="min-w-0 flex-1 truncate text-[15px] font-medium">{s.name}</span>
+              <span className="valor text-[13px] text-muted-foreground">
+                {pct.toLocaleString("pt-BR", { maximumFractionDigits: pct < 10 ? 1 : 0 })}%
+              </span>
+              <span className="valor w-28 text-right text-[15px] font-semibold">{formatBRL(s.cents)}</span>
+            </>
+          );
+          const row = "-mx-2 flex min-h-12 items-center gap-3 rounded-xl px-2 py-1";
+          return (
+            <li key={s.id}>
+              {hrefFor ? (
+                <Link href={hrefFor(s.id)} className={`${row} transition-colors hover:bg-muted`} title={`Ver lançamentos de ${s.name}`}>
+                  {content}
+                </Link>
+              ) : (
+                <div className={row}>{content}</div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
