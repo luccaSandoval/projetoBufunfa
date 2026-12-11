@@ -20,6 +20,21 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
       { src: "/icons/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
+    // "Compartilhar > Bufunfa" (Android, com o app instalado): o arquivo vai para o Importar.
+    // Quem recebe é o service worker (public/sw.js), que guarda o arquivo só no aparelho.
+    share_target: {
+      action: "/compartilhar",
+      method: "POST",
+      enctype: "multipart/form-data",
+      params: {
+        files: [
+          {
+            name: "fatura",
+            accept: ["application/pdf", ".pdf", "text/csv", ".csv", "text/plain", ".txt", "application/x-ofx", "application/ofx", ".ofx", ".qfx"],
+          },
+        ],
+      },
+    },
     // Atalhos ao segurar o ícone do app
     shortcuts: [
       { name: "Novo lançamento", url: "/lancamentos/novo", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore, useTransition } from "react";
 import {
   ArrowLeft,
   CheckCheck,
@@ -13,6 +13,7 @@ import {
   Loader2,
   Lock,
   RotateCcw,
+  Share2,
   ShieldCheck,
   Sparkles,
   TriangleAlert,
@@ -89,6 +90,24 @@ function detectSource(file: File): ImportSource | null {
   return null;
 }
 
+// "Compartilhar > Bufunfa": o service worker (public/sw.js) guarda o arquivo aqui
+const SHARE_CACHE = "bufunfa-share";
+const SHARE_KEY = "/__arquivo-compartilhado__";
+
+/** Pega (e apaga) o arquivo recebido pelo menu Compartilhar do celular. */
+async function takeSharedFile(): Promise<File | null> {
+  if (!("caches" in window)) return null;
+  const cache = await caches.open(SHARE_CACHE);
+  const response = await cache.match(SHARE_KEY);
+  if (!response) return null;
+  await cache.delete(SHARE_KEY);
+  const blob = await response.blob();
+  const name = decodeURIComponent(response.headers.get("x-file-name") ?? "fatura");
+  return new File([blob], name, { type: blob.type });
+}
+
+const noopSubscribe = () => () => {};
+
 /** Lê texto tentando UTF-8 e caindo para Latin-1 (muitos bancos exportam assim). */
 async function readText(file: File): Promise<string> {
   const buffer = await file.arrayBuffer();
@@ -125,6 +144,9 @@ export function ImportWizard({ cards, categories, rules, today }: { cards: Card[
   const [reading, setReading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
+  // arquivo chegou pelo menu Compartilhar do celular
+  const [sharedNotice, setSharedNotice] = useState(false);
+  const isAndroid = useSyncExternalStore(noopSubscribe, () => /android/i.test(navigator.userAgent), () => false);
   // categorias criadas na revisão: aparecem em todas as linhas
   const [extraCategories, setExtraCategories] = useState<Category[]>([]);
   const allCategories = [...categories, ...extraCategories];
@@ -260,9 +282,30 @@ export function ImportWizard({ cards, categories, rules, today }: { cards: Card[
     });
   }
 
+  // "Compartilhar > Bufunfa": abre o Importar já com o arquivo escolhido
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const shared = params.get("compartilhado");
+    if (!shared) return;
+    // tira o aviso da URL (um recarregar não repete)
+    params.delete("compartilhado");
+    window.history.replaceState(null, "", `${window.location.pathname}${params.size ? `?${params}` : ""}`);
+    takeSharedFile()
+      .then((received) => {
+        if (received) {
+          pickFile(received);
+          setSharedNotice(true);
+        } else {
+          setError("Não deu para receber o arquivo compartilhado. Escolha o arquivo aqui embaixo.");
+        }
+      })
+      .catch(() => setError("Não deu para receber o arquivo compartilhado. Escolha o arquivo aqui embaixo."));
+  }, []);
+
   /** Escolhe (ou troca) o arquivo; null limpa. */
   function pickFile(next: File | null) {
     setFile(next);
+    if (!next) setSharedNotice(false);
     setNeedsPassword(false);
     setPassword("");
     setError(null);
@@ -403,6 +446,11 @@ export function ImportWizard({ cards, categories, rules, today }: { cards: Card[
         <Steps current={1} />
         {kindSwitch}
         {error && <FormAlert>{error}</FormAlert>}
+        {sharedNotice && file && (
+          <FormAlert variant="success">
+            Recebemos o arquivo pelo Compartilhar. Confira {isAccount ? "a conta" : "o cartão e o mês"} e toque em <strong>Ler arquivo</strong>.
+          </FormAlert>
+        )}
         {cardAndMonth}
         {isAccount && (
           <p className="text-[15px] text-muted-foreground">
@@ -478,6 +526,12 @@ export function ImportWizard({ cards, categories, rules, today }: { cards: Card[
                 >
                   Escolher arquivo
                 </label>
+                {isAndroid && (
+                  <span className="mt-2 flex items-start gap-2 text-left text-[13px] text-muted-foreground">
+                    <Share2 className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+                    Dica: com o Bufunfa instalado, dá para mandar a fatura direto do app do banco, em Compartilhar &gt; Bufunfa.
+                  </span>
+                )}
               </div>
             )}
           </div>
