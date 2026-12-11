@@ -5,6 +5,7 @@ import { CategoryBadge, CategoryIcon } from "@/components/bufunfa/category-badge
 import { Section } from "@/components/bufunfa/section";
 import { PageHeader } from "@/components/bufunfa/page-header";
 import { EmptyState } from "@/components/bufunfa/empty-state";
+import { FormAlert } from "@/components/bufunfa/form-alert";
 import { MonthSwitcher } from "@/components/bufunfa/month-switcher";
 import { TransactionFilters } from "@/components/bufunfa/transaction-filters";
 import { sumTransactions } from "@/components/bufunfa/transaction-list";
@@ -32,7 +33,7 @@ function sourceName(key: string, cardsById: Map<string, Card>) {
   return paymentMethodInfo(key as Transaction["payment_method"]).label;
 }
 
-export default async function ResumoPage({ searchParams }: { searchParams: Promise<FilterParams> }) {
+export default async function ResumoPage({ searchParams }: { searchParams: Promise<FilterParams & { senha?: string }> }) {
   const sp = await searchParams;
   const thisMonth = monthOf(todayISO());
   const month = monthInputToISO(sp.mes ?? "") ?? thisMonth;
@@ -101,7 +102,17 @@ export default async function ResumoPage({ searchParams }: { searchParams: Promi
     month === thisMonth ? daysUntil(`${month.slice(0, 8)}${String(daysInMonth(Number(month.slice(0, 4)), Number(month.slice(5, 7)))).padStart(2, "0")}`) : null;
   const allHref = buildHref("/lancamentos", spWithMonth);
 
-  const header = <PageHeader size="hero" eyebrow={greeting} title="Sua bufunfa foi pra onde?" />;
+  const header = (
+    <>
+      {/* volta do "Esqueci minha senha" */}
+      {sp.senha === "1" && (
+        <FormAlert variant="success" className="mb-4">
+          Pronto, sua senha foi trocada.
+        </FormAlert>
+      )}
+      <PageHeader size="hero" eyebrow={greeting} title="Sua bufunfa foi pra onde?" />
+    </>
+  );
   // lista do seletor de mês: de 3 meses à frente até 2 anos atrás (sempre incluindo o mês visto)
   const monthHref = (m: string) => buildHref("/resumo", sp, { mes: m.slice(0, 7) });
   const pickerMonths = Array.from({ length: 27 }, (_, i) => addMonths(thisMonth, 3 - i));

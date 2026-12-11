@@ -7,10 +7,10 @@ const VARIANTS = {
   info: { icon: Info, className: "border-border bg-muted text-foreground" },
 } as const;
 
-export function FormAlert({ variant = "error", children }: { variant?: keyof typeof VARIANTS; children: React.ReactNode }) {
+export function FormAlert({ variant = "error", className: extra, children }: { variant?: keyof typeof VARIANTS; className?: string; children: React.ReactNode }) {
   const { icon: Icon, className } = VARIANTS[variant];
   return (
-    <div role={variant === "error" ? "alert" : "status"} className={cn("flex gap-2.5 rounded-xl border px-4 py-3 text-sm", className)}>
+    <div role={variant === "error" ? "alert" : "status"} className={cn("flex gap-2.5 rounded-xl border px-4 py-3 text-sm", className, extra)}>
       <Icon className="mt-0.5 size-4 shrink-0" aria-hidden />
       <div>{children}</div>
     </div>

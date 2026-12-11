@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import Link from "next/link";
 import { LoaderCircle, Lock, LogIn, Mail } from "lucide-react";
 import { login } from "@/lib/auth/actions";
 import { FormField } from "@/components/bufunfa/form-field";
@@ -35,7 +36,10 @@ export function LoginForm({ next }: { next?: string }) {
         errors={state?.fieldErrors?.password}
         required
       />
-      <Button type="submit" size="xl" className="mt-2" disabled={pending}>
+      <Link href="/esqueci-senha" className="-mt-2 justify-self-end py-1 text-sm font-semibold text-primary hover:underline">
+        Esqueci minha senha
+      </Link>
+      <Button type="submit" size="xl" disabled={pending}>
         {pending ? <LoaderCircle className="animate-spin" aria-hidden /> : <LogIn aria-hidden />}
         {pending ? "Entrando..." : "Entrar"}
       </Button>

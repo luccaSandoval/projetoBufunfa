@@ -4,7 +4,7 @@ import { z } from "zod";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { loginSchema, signupSchema, type AuthFormState } from "./schemas";
+import { forgotPasswordSchema, loginSchema, newPasswordSchema, signupSchema, type AuthFormState } from "./schemas";
 
 /** Traduz as mensagens de erro mais comuns do Supabase Auth. */
 function translateAuthError(message: string): string {
@@ -15,6 +15,7 @@ function translateAuthError(message: string): string {
   if (m.includes("email not confirmed")) return "Confirme seu e-mail antes de entrar (veja sua caixa de entrada).";
   if (m.includes("password") && (m.includes("weak") || m.includes("at least")))
     return "Senha fraca. Use pelo menos 8 caracteres, misturando letras e números.";
+  if (m.includes("same") && m.includes("password")) return "A nova senha precisa ser diferente da atual.";
   if (m.includes("rate limit") || m.includes("too many"))
     return "Muitas tentativas seguidas. Espere um pouquinho e tente de novo.";
   return "Não deu certo agora. Tente novamente em instantes.";
@@ -80,6 +81,39 @@ export async function signup(_prev: AuthFormState, formData: FormData): Promise<
   if (!data.session) redirect("/login?confirme=1");
 
   redirect("/resumo?bemvindo=1");
+}
+
+/**
+ * "Esqueci minha senha": manda o e-mail com o link para criar uma senha nova.
+ * A resposta é sempre a mesma, exista ou não a conta (não revela quem tem cadastro).
+ */
+export async function requestPasswordReset(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {
+  const raw = { email: String(formData.get("email") ?? "") };
+  const parsed = forgotPasswordSchema.safeParse(raw);
+  if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors, values: raw };
+
+  const siteUrl = await getSiteUrl();
+  const supabase = await createClient();
+  const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
+    redirectTo: `${siteUrl}/auth/callback?next=/nova-senha`,
+  });
+  // limite de envios é o único erro que vale contar; o resto cai na mensagem padrão
+  if (error && /rate limit|too many/i.test(error.message)) return { error: translateAuthError(error.message), values: raw };
+
+  return { sent: true, values: raw };
+}
+
+/** Nova senha, depois de entrar pelo link do e-mail (a sessão já existe nesse ponto). */
+export async function updatePassword(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {
+  const raw = { password: String(formData.get("password") ?? ""), confirmPassword: String(formData.get("confirmPassword") ?? "") };
+  const parsed = newPasswordSchema.safeParse(raw);
+  if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors };
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
+  if (error) return { error: translateAuthError(error.message) };
+
+  redirect("/resumo?senha=1");
 }
 
 export async function logout() {

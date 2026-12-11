@@ -11,6 +11,8 @@ export function AuthTabs() {
     { href: "/login", label: "Entrar" },
     { href: "/cadastro", label: "Criar conta" },
   ];
+  // em "Esqueci minha senha" e "Nova senha" as abas não aparecem
+  if (!tabs.some((t) => t.href === pathname)) return null;
   return (
     <nav aria-label="Entrar ou criar conta" className="mb-6 grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
       {tabs.map((t) => {
