@@ -3,6 +3,8 @@ import { cache } from "react";
 import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import type { Card, Category, PaymentMethod, Transaction } from "@/lib/types";
 import type { MerchantRule } from "@/lib/import/categorize";
+import { detectSubscriptions, futureInstallments, SUBSCRIPTION_WINDOW_MONTHS } from "@/lib/commitments";
+import { addMonths, monthOf, todayISO } from "@/lib/dates";
 
 /** Todas as consultas usam o cliente do usuário logado: o RLS filtra por dono. */
 
@@ -66,6 +68,8 @@ export type TransactionFilters = {
   minCents?: number;
   maxCents?: number;
   reviewStatus?: "ok" | "nao_reconhecido" | "contestado";
+  /** Só parcelas (lançamentos de compra parcelada). */
+  installmentsOnly?: boolean;
   limit?: number;
 };
 
@@ -106,6 +110,7 @@ export async function getTransactions(filters: TransactionFilters): Promise<Tran
     if (filters.minCents != null) query = query.gte("amount_cents", filters.minCents);
     if (filters.maxCents != null) query = query.lte("amount_cents", filters.maxCents);
     if (filters.reviewStatus) query = query.eq("review_status", filters.reviewStatus);
+    if (filters.installmentsOnly) query = query.not("installment_group_id", "is", null);
     if (filters.q) {
       const term = filters.q.replace(/[%,()]/g, " ").trim();
       if (term) query = query.or(`description_original.ilike.%${term}%,display_name.ilike.%${term}%,notes.ilike.%${term}%`);
@@ -201,3 +206,18 @@ export async function getFlaggedTransactions(): Promise<Transaction[]> {
   if (error) throw error;
   return data as Transaction[];
 }
+
+/** Parcelas que ainda vão cair, do mês que vem em diante (uma consulta só por requisição). */
+export const getFutureInstallments = cache(async () => {
+  const thisMonth = monthOf(todayISO());
+  const rows = await getTransactions({ fromMonth: addMonths(thisMonth, 1), installmentsOnly: true, limit: 20000 });
+  return futureInstallments(rows, thisMonth);
+});
+
+/** Gastos que se repetem todo mês, achados nos últimos meses (uma consulta só por requisição). */
+export const getSubscriptions = cache(async () => {
+  const thisMonth = monthOf(todayISO());
+  const fromDate = addMonths(thisMonth, -(SUBSCRIPTION_WINDOW_MONTHS - 1));
+  const rows = await getTransactions({ fromDate, limit: 20000 });
+  return detectSubscriptions(rows, thisMonth);
+});

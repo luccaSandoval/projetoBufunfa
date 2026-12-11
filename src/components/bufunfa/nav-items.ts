@@ -1,4 +1,4 @@
-import { ChartPie, CreditCard, List, ReceiptText, Tag, Upload, type LucideIcon } from "lucide-react";
+import { CalendarClock, ChartPie, CreditCard, List, ReceiptText, Repeat, Tag, Upload, type LucideIcon } from "lucide-react";
 
 export type NavItem = {
   href: string;
@@ -11,6 +11,8 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/resumo", label: "Resumo", icon: ChartPie },
   { href: "/lancamentos", label: "Lançamentos", icon: List },
   { href: "/faturas", label: "Faturas", icon: ReceiptText },
+  { href: "/parcelas", label: "Parcelas futuras", icon: CalendarClock },
+  { href: "/assinaturas", label: "Assinaturas", icon: Repeat },
   { href: "/importar", label: "Importar", icon: Upload },
   { href: "/cartoes", label: "Cartões", icon: CreditCard },
   { href: "/categorias", label: "Categorias", icon: Tag },

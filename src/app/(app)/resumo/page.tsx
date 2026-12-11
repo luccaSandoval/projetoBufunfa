@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronRight, Pencil, Percent, SearchX, TrendingDown, TrendingUp, TriangleAlert, Upload } from "lucide-react";
+import { CalendarClock, ChevronRight, Pencil, Repeat, Percent, SearchX, TrendingDown, TrendingUp, TriangleAlert, Upload } from "lucide-react";
 import { CategoryBadge, CategoryIcon } from "@/components/bufunfa/category-badge";
 import { Section } from "@/components/bufunfa/section";
 import { PageHeader } from "@/components/bufunfa/page-header";
@@ -13,7 +13,8 @@ import { CategoryBreakdown, byCategory } from "@/components/bufunfa/category-bre
 import { MonthlyChart } from "@/components/bufunfa/monthly-chart";
 import { BudgetProgress, budgetRows } from "@/components/bufunfa/budget-progress";
 import { buttonVariants } from "@/components/ui/button";
-import { getCards, getCategories, getDisplayName, getFlaggedTransactions, getTransactions } from "@/lib/data/queries";
+import { getCards, getCategories, getDisplayName, getFlaggedTransactions, getFutureInstallments, getSubscriptions, getTransactions } from "@/lib/data/queries";
+import { monthlySubscriptionCents } from "@/lib/commitments";
 import { addMonths, daysInMonth, daysUntil, formatDateBR, formatDayLongBR, greetingBR, formatMonthBR, formatMonthShortBR, monthInputToISO, monthOf, todayISO } from "@/lib/dates";
 import { buildHref, hasActiveFilters, toQueryFilters, type FilterParams } from "@/lib/filters";
 import { formatBRL } from "@/lib/money";
@@ -47,7 +48,7 @@ export default async function ResumoPage({ searchParams }: { searchParams: Promi
   const fromMonth = [firstChartMonth, addMonths(month, -1)].sort()[0];
 
   const filteredView = hasActiveFilters(sp);
-  const [history, cards, categories, flagged, unfilteredMonth, displayName] = await Promise.all([
+  const [history, cards, categories, flagged, unfilteredMonth, displayName, installments, subscriptions] = await Promise.all([
     getTransactions({ fromMonth, toMonth: lastChartMonth, ...toQueryFilters(sp), limit: 20000 }),
     getCards({ includeArchived: true }),
     getCategories(),
@@ -55,6 +56,8 @@ export default async function ResumoPage({ searchParams }: { searchParams: Promi
     // Orçamento é sempre do mês inteiro, mesmo com filtros na tela
     filteredView ? getTransactions({ month }) : null,
     getDisplayName(),
+    getFutureInstallments(),
+    getSubscriptions(),
   ]);
   const firstName = displayName?.split(/\s+/)[0];
   const greeting = firstName ? `${greetingBR()}, ${firstName}!` : `${greetingBR()}!`;
@@ -127,6 +130,33 @@ export default async function ResumoPage({ searchParams }: { searchParams: Promi
     />
   );
   const filters = <TransactionFilters action="/resumo" sp={spWithMonth} cards={cards} categories={categories} leading={nav} />;
+  // compromissos: parcelas que ainda vão cair e assinaturas (sempre sem filtros)
+  const activeSubs = subscriptions.filter((s) => s.active);
+  const nextInstallments = installments.byMonth[0];
+  const commitments =
+    installments.plans.length > 0 || activeSubs.length > 0 ? (
+      <div className="grid gap-4 md:grid-cols-2 md:gap-6">
+        <CommitmentLink
+          href="/parcelas"
+          icon={CalendarClock}
+          title="Parcelas futuras"
+          value={formatBRL(installments.totalCents)}
+          detail={
+            nextInstallments
+              ? `${formatBRL(nextInstallments.cents)} já garantidos para ${formatMonthBR(nextInstallments.month).split(" ")[0]}`
+              : "Nenhuma parcela pela frente"
+          }
+        />
+        <CommitmentLink
+          href="/assinaturas"
+          icon={Repeat}
+          title="Assinaturas"
+          value={`${formatBRL(monthlySubscriptionCents(subscriptions))}/mês`}
+          detail={activeSubs.length ? `${activeSubs.length} ${activeSubs.length === 1 ? "ativa" : "ativas"} · ${formatBRL(monthlySubscriptionCents(subscriptions) * 12)} por ano` : "Nenhuma encontrada ainda"}
+        />
+      </div>
+    ) : null;
+
   const flaggedAlert =
     flagged.length > 0 ? (
       <Link
@@ -302,6 +332,8 @@ export default async function ResumoPage({ searchParams }: { searchParams: Promi
           </Section>
         </div>
 
+        {commitments}
+
         <Section title="Maiores gastos" link={{ href: buildHref("/lancamentos", spWithMonth, { ordem: "maior" }), label: "Ver lançamentos" }}>
           {/* celular: lista */}
           <ul className="grid gap-1 md:hidden">
@@ -381,5 +413,21 @@ export default async function ResumoPage({ searchParams }: { searchParams: Promi
         </Section>
       </div>
     </>
+  );
+}
+
+function CommitmentLink({ href, icon: Icon, title, value, detail }: { href: string; icon: typeof Repeat; title: string; value: string; detail: string }) {
+  return (
+    <Link href={href} className="flex items-center gap-4 rounded-2xl border bg-card p-5 transition-colors hover:bg-muted">
+      <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground">
+        <Icon className="size-5" aria-hidden />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[13px] font-medium text-muted-foreground">{title}</span>
+        <span className="valor block text-xl font-bold">{value}</span>
+        <span className="block truncate text-[13px] text-muted-foreground">{detail}</span>
+      </span>
+      <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+    </Link>
   );
 }

@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  ChartPie, ChevronRight, CreditCard, LayoutGrid, List, LogOut, Pencil, Plus, ReceiptText, Sparkles, Tag, Upload,
+  CalendarClock, ChartPie, ChevronRight, CreditCard, LayoutGrid, List, LogOut, Pencil, Plus, ReceiptText, Repeat, Sparkles, Tag, Upload,
   type LucideIcon,
 } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
@@ -73,7 +73,7 @@ export function BottomNav({ user }: { user: User }) {
   const [moreOpen, setMoreOpen] = useState(false);
   if (isFormRoute(pathname)) return null;
 
-  const moreActive = ["/cartoes", "/categorias", "/importar"].some((h) => isActive(pathname, h));
+  const moreActive = ["/parcelas", "/assinaturas", "/cartoes", "/categorias", "/importar"].some((h) => isActive(pathname, h));
 
   return (
     <nav
@@ -175,7 +175,7 @@ function MoreSheet({ open, onOpenChange, user }: SheetProps & { user: User }) {
       <SheetContent side="bottom" className="rounded-t-3xl px-3 pt-3 pb-[calc(1.75rem+env(safe-area-inset-bottom))]">
         <SheetGrip />
         <SheetTitle className="sr-only">Mais opções</SheetTitle>
-        <SheetDescription className="sr-only">Conta, cartões, categorias, regras, modo escuro e sair</SheetDescription>
+        <SheetDescription className="sr-only">Conta, parcelas futuras, assinaturas, cartões, categorias, regras, modo escuro e sair</SheetDescription>
         <div className="flex items-center gap-3 px-3 pb-2">
           <UserAvatar name={user.name} email={user.email} className="size-12 text-base" />
           <div className="min-w-0">
@@ -184,6 +184,8 @@ function MoreSheet({ open, onOpenChange, user }: SheetProps & { user: User }) {
           </div>
         </div>
         <div className="grid gap-0.5 border-t pt-2">
+          <MoreLink href="/parcelas" icon={CalendarClock} label="Parcelas futuras" onClick={close} />
+          <MoreLink href="/assinaturas" icon={Repeat} label="Assinaturas" onClick={close} />
           <MoreLink href="/cartoes" icon={CreditCard} label="Cartões" onClick={close} />
           <MoreLink href="/categorias" icon={Tag} label="Categorias" onClick={close} />
           <MoreLink href="/categorias/regras" icon={Sparkles} label="Minhas regras" onClick={close} />

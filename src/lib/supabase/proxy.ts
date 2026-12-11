@@ -3,7 +3,7 @@ import { createServerClient } from "@supabase/ssr";
 import { getSupabasePublicEnv } from "./env";
 
 /** Rotas que exigem login. */
-const PROTECTED_PREFIXES = ["/resumo", "/lancamentos", "/faturas", "/importar", "/cartoes", "/categorias", "/nova-senha"];
+const PROTECTED_PREFIXES = ["/resumo", "/lancamentos", "/faturas", "/importar", "/cartoes", "/categorias", "/parcelas", "/assinaturas", "/nova-senha"];
 /** Rotas só para quem NÃO está logado (a página inicial leva quem já entrou direto para o app). */
 const GUEST_ONLY = ["/login", "/cadastro", "/esqueci-senha"];
 
