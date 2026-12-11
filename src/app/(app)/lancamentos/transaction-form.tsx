@@ -19,6 +19,7 @@ import { StickyFooter } from "@/components/bufunfa/page-header";
 import { SubmitButton } from "@/components/bufunfa/submit-button";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { MonthField } from "@/components/bufunfa/month-field";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 
@@ -357,14 +358,13 @@ export function TransactionForm({ cards, categories, transaction: tx }: Props) {
       <div className="grid gap-1.5">
         <Label htmlFor="reference_month">{method === "credito" ? "Fatura" : "Mês de referência"}</Label>
         <div className="flex items-center gap-2">
-          <input
+          <MonthField
             id="reference_month"
             name="reference_month"
-            type="month"
             value={manualMonth ?? (autoMonth ? isoToMonthInput(autoMonth) : "")}
-            onChange={(e) => setManualMonth(e.target.value || null)}
+            onChange={(value) => setManualMonth(value || null)}
             disabled={lockPerInstallmentFields}
-            className="h-13 min-w-0 flex-1 rounded-lg border border-input bg-card px-3.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 dark:bg-input/20"
+            className="flex-1"
           />
           {manualMonth && autoMonth && manualMonth !== isoToMonthInput(autoMonth) && !lockPerInstallmentFields && (
             <Button type="button" variant="ghost" onClick={() => setManualMonth(null)}>

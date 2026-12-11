@@ -3,7 +3,7 @@
  * surpresas de fuso horário. Mês de referência = 1º dia do mês.
  */
 
-const MONTHS = [
+export const MONTHS = [
   "janeiro", "fevereiro", "março", "abril", "maio", "junho",
   "julho", "agosto", "setembro", "outubro", "novembro", "dezembro",
 ];

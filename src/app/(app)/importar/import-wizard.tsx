@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { MascotLoader } from "@/components/bufunfa/mascot-loader";
+import { MonthField } from "@/components/bufunfa/month-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -390,7 +391,7 @@ export function ImportWizard({ cards, categories, rules, today }: { cards: Card[
       </div>
       <div className="grid gap-1.5">
         <Label htmlFor="month">Mês da fatura (vencimento)</Label>
-        <Input id="month" type="month" value={month} onChange={(e) => changeMonth(e.target.value)} />
+        <MonthField id="month" value={month} onChange={changeMonth} />
       </div>
     </div>
   );
