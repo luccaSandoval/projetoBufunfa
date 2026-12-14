@@ -5,6 +5,7 @@ import type { Card, Category, PaymentMethod, Transaction } from "@/lib/types";
 import type { MerchantRule } from "@/lib/import/categorize";
 import { detectSubscriptions, futureInstallments, SUBSCRIPTION_WINDOW_MONTHS } from "@/lib/commitments";
 import { addMonths, monthOf, todayISO } from "@/lib/dates";
+import { monthBills } from "@/lib/bills";
 
 /** Todas as consultas usam o cliente do usuário logado: o RLS filtra por dono. */
 
@@ -220,4 +221,11 @@ export const getSubscriptions = cache(async () => {
   const fromDate = addMonths(thisMonth, -(SUBSCRIPTION_WINDOW_MONTHS - 1));
   const rows = await getTransactions({ fromDate, limit: 20000 });
   return detectSubscriptions(rows, thisMonth);
+});
+
+/** "A pagar este mês": faturas de todos os cartões que vencem no mês de hoje. */
+export const getMonthBills = cache(async () => {
+  const [cards, statements, totals] = await Promise.all([getCards({ includeArchived: true }), getStatements(), getStatementTotals()]);
+  const today = todayISO();
+  return monthBills({ cards, statements, totals }, monthOf(today), today);
 });

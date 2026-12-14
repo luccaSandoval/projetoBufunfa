@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarClock, ChevronRight, Pencil, Repeat, Percent, SearchX, TrendingDown, TrendingUp, TriangleAlert, Upload } from "lucide-react";
+import { CalendarClock, ChevronRight, Pencil, ReceiptText, Repeat, Percent, SearchX, TrendingDown, TrendingUp, TriangleAlert, Upload } from "lucide-react";
 import { CategoryBadge, CategoryIcon } from "@/components/bufunfa/category-badge";
 import { Section } from "@/components/bufunfa/section";
 import { PageHeader } from "@/components/bufunfa/page-header";
@@ -13,8 +13,9 @@ import { CategoryBreakdown, byCategory } from "@/components/bufunfa/category-bre
 import { MonthlyChart } from "@/components/bufunfa/monthly-chart";
 import { BudgetProgress, budgetRows } from "@/components/bufunfa/budget-progress";
 import { buttonVariants } from "@/components/ui/button";
-import { getCards, getCategories, getDisplayName, getFlaggedTransactions, getFutureInstallments, getSubscriptions, getTransactions } from "@/lib/data/queries";
+import { getCards, getCategories, getDisplayName, getFlaggedTransactions, getFutureInstallments, getMonthBills, getSubscriptions, getTransactions } from "@/lib/data/queries";
 import { monthlySubscriptionCents } from "@/lib/commitments";
+import { dueLabel, importHref } from "@/components/bufunfa/bills-summary";
 import { addMonths, daysInMonth, daysUntil, formatDateBR, formatDayLongBR, greetingBR, formatMonthBR, formatMonthShortBR, monthInputToISO, monthOf, todayISO } from "@/lib/dates";
 import { buildHref, hasActiveFilters, toQueryFilters, type FilterParams } from "@/lib/filters";
 import { formatBRL } from "@/lib/money";
@@ -48,7 +49,7 @@ export default async function ResumoPage({ searchParams }: { searchParams: Promi
   const fromMonth = [firstChartMonth, addMonths(month, -1)].sort()[0];
 
   const filteredView = hasActiveFilters(sp);
-  const [history, cards, categories, flagged, unfilteredMonth, displayName, installments, subscriptions] = await Promise.all([
+  const [history, cards, categories, flagged, unfilteredMonth, displayName, installments, subscriptions, bills] = await Promise.all([
     getTransactions({ fromMonth, toMonth: lastChartMonth, ...toQueryFilters(sp), limit: 20000 }),
     getCards({ includeArchived: true }),
     getCategories(),
@@ -58,6 +59,7 @@ export default async function ResumoPage({ searchParams }: { searchParams: Promi
     getDisplayName(),
     getFutureInstallments(),
     getSubscriptions(),
+    getMonthBills(),
   ]);
   const firstName = displayName?.split(/\s+/)[0];
   const greeting = firstName ? `${greetingBR()}, ${firstName}!` : `${greetingBR()}!`;
@@ -134,8 +136,21 @@ export default async function ResumoPage({ searchParams }: { searchParams: Promi
   const activeSubs = subscriptions.filter((s) => s.active);
   const nextInstallments = installments.byMonth[0];
   const commitments =
-    installments.plans.length > 0 || activeSubs.length > 0 ? (
-      <div className="grid gap-4 md:grid-cols-2 md:gap-6">
+    bills.bills.length > 0 || installments.plans.length > 0 || activeSubs.length > 0 ? (
+      <div className="grid gap-4 md:grid-cols-2 md:gap-6 xl:grid-cols-3">
+        {bills.bills.length > 0 && (
+          <CommitmentLink
+            href="/faturas"
+            icon={ReceiptText}
+            title={`A pagar em ${formatMonthBR(bills.month).split(" ")[0]}`}
+            value={formatBRL(bills.totalCents)}
+            detail={
+              bills.next
+                ? `Próxima: ${bills.next.card.name}, ${dueLabel(bills.next)}`
+                : `${bills.bills.length} ${bills.bills.length === 1 ? "fatura" : "faturas"} no mês`
+            }
+          />
+        )}
         <CommitmentLink
           href="/parcelas"
           icon={CalendarClock}
@@ -156,6 +171,32 @@ export default async function ResumoPage({ searchParams }: { searchParams: Promi
         />
       </div>
     ) : null;
+
+  // fatura que já fechou e não foi importada (o lembrete dentro do app)
+  const missingBill = bills.missing[0];
+  const missingAlert = missingBill ? (
+    <Link
+      href={bills.missing.length === 1 ? importHref(missingBill) : "/faturas"}
+      className="flex items-center gap-3 rounded-2xl border border-primary/30 bg-accent p-4 text-accent-foreground transition-colors hover:brightness-[0.98]"
+    >
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary">
+        <Upload className="size-5" aria-hidden />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] font-semibold">
+          {bills.missing.length === 1
+            ? `A fatura do ${missingBill.card.name} fechou dia ${Number(missingBill.closing.slice(8, 10))}`
+            : `${bills.missing.length} faturas fecharam e faltam importar`}
+        </span>
+        <span className="block text-[13px] opacity-90">
+          {bills.missing.length === 1
+            ? "Importe para o total do mês ficar certinho."
+            : `${bills.missing.map((b) => b.card.name).join(", ")}. Importe para o total do mês ficar certinho.`}
+        </span>
+      </span>
+      <ChevronRight className="size-5 shrink-0" aria-hidden />
+    </Link>
+  ) : null;
 
   const flaggedAlert =
     flagged.length > 0 ? (
@@ -217,6 +258,7 @@ export default async function ResumoPage({ searchParams }: { searchParams: Promi
         {header}
         {filters}
         <div className="grid gap-4 md:gap-6">
+          {missingAlert}
           {flaggedAlert}
           {filtered ? (
             <EmptyState icon={SearchX} title="Nada encontrado" description="Nenhum lançamento deste mês bate com esses filtros." />
@@ -296,6 +338,7 @@ export default async function ResumoPage({ searchParams }: { searchParams: Promi
         <div className="grid gap-4 md:gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           {hero}
           <div className="grid content-start gap-4 md:gap-6">
+            {missingAlert}
             {flaggedAlert}
             {feesBlock}
           </div>

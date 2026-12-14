@@ -132,12 +132,24 @@ function isDuplicate(row: Pick<Row, "date" | "amount" | "isRefund" | "installmen
 type Kind = "card" | "account";
 const ACCOUNT_METHODS = PAYMENT_METHODS.filter((p) => p.value !== "credito");
 
-export function ImportWizard({ cards, categories, rules, today }: { cards: Card[]; categories: Category[]; rules: MerchantRule[]; today: string }) {
+type WizardProps = {
+  cards: Card[];
+  categories: Category[];
+  rules: MerchantRule[];
+  today: string;
+  /** Cartão já escolhido (ex.: vindo de "falta importar"). */
+  initialCardId?: string;
+  /** Mês da fatura já escolhido, "YYYY-MM". */
+  initialMonth?: string;
+};
+
+export function ImportWizard({ cards, categories, rules, today, initialCardId, initialMonth }: WizardProps) {
+  const initialCard = cards.find((c) => c.id === initialCardId) ?? cards[0];
   // Fatura do cartão ou extrato da conta corrente
   const [kind, setKind] = useState<Kind>(cards.length ? "card" : "account");
-  const [cardId, setCardId] = useState(cards[0]?.id ?? "");
-  const [month, setMonth] = useState(() => (cards[0] ? isoToMonthInput(lastClosedStatementMonth(cards[0], today)) : today.slice(0, 7)));
-  const [monthTouched, setMonthTouched] = useState(false);
+  const [cardId, setCardId] = useState(initialCard?.id ?? "");
+  const [month, setMonth] = useState(() => initialMonth ?? (initialCard ? isoToMonthInput(lastClosedStatementMonth(initialCard, today)) : today.slice(0, 7)));
+  const [monthTouched, setMonthTouched] = useState(Boolean(initialMonth));
   const [file, setFile] = useState<File | null>(null);
   const [password, setPassword] = useState("");
   const [needsPassword, setNeedsPassword] = useState(false);

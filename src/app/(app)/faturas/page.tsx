@@ -5,8 +5,10 @@ import { PageHeader } from "@/components/bufunfa/page-header";
 import { EmptyState } from "@/components/bufunfa/empty-state";
 import { buttonVariants } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { BillsSummary } from "@/components/bufunfa/bills-summary";
 import { getCards, getStatementTotals, getStatements } from "@/lib/data/queries";
-import { creditReferenceMonth, formatDayLongBR, formatMonthBR, statementDates, todayISO } from "@/lib/dates";
+import { monthBills } from "@/lib/bills";
+import { creditReferenceMonth, formatDayLongBR, formatMonthBR, monthOf, statementDates, todayISO } from "@/lib/dates";
 import { formatBRL } from "@/lib/money";
 import type { Card } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -55,6 +57,10 @@ export default async function FaturasPage() {
   return (
     <>
       <PageHeader title="Faturas" actions={cardsButton} />
+
+      <div className="mb-6">
+        <BillsSummary data={monthBills({ cards, statements, totals }, monthOf(today), today)} />
+      </div>
 
       <Tabs defaultValue={visibleCards[0]?.id}>
         {visibleCards.length > 1 && (
